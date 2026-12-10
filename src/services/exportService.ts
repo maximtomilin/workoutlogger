@@ -29,12 +29,13 @@ type RawSession = {
   id: string;
   started_at: string;
   completed_at: string;
+  workout_name: string | null;
   workout: { name: string } | null;
   logged_sets: RawSet[];
 };
 
 const SESSION_SELECT =
-  'id, started_at, completed_at, workout:workouts(name), logged_sets(exercise_id, set_number, reps, weight_kg, completed_at, exercise:exercises(name, muscle_target))';
+  'id, started_at, completed_at, workout_name, workout:workouts(name), logged_sets(exercise_id, set_number, reps, weight_kg, completed_at, exercise:exercises(name, muscle_target))';
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -66,7 +67,7 @@ function buildExport(session: RawSession): WorkoutExport {
   const durationMs = new Date(session.completed_at).getTime() - new Date(session.started_at).getTime();
   return {
     id: session.id,
-    workoutName: session.workout?.name ?? 'Workout',
+    workoutName: session.workout_name ?? session.workout?.name ?? 'Workout',
     startedAt: session.started_at,
     completedAt: session.completed_at,
     durationMin: Math.max(1, Math.round(durationMs / 60000)),

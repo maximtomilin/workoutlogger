@@ -1,10 +1,13 @@
 import { supabase } from '../lib/supabase';
 import type { WorkoutSession } from './../types';
 
-export async function startSession(workoutId: string): Promise<WorkoutSession> {
+export async function startSession(
+  workoutId: string,
+  workoutName: string
+): Promise<WorkoutSession> {
   const { data, error } = await supabase
     .from('workout_sessions')
-    .insert({ workout_id: workoutId })
+    .insert({ workout_id: workoutId, workout_name: workoutName })
     .select()
     .single();
   if (error) throw error;
@@ -66,5 +69,12 @@ export async function getLastCompletedAt(workoutId: string): Promise<string | nu
 
 export async function deleteSession(id: string): Promise<void> {
   const { error } = await supabase.from('workout_sessions').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function cancelActiveSession(id: string): Promise<void> {
+  const { error } = await supabase.rpc('cancel_active_workout_session', {
+    p_session_id: id,
+  });
   if (error) throw error;
 }

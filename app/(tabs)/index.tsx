@@ -39,12 +39,12 @@ export default function HomeScreen() {
   );
 
   // Resume an unfinished session for this workout, otherwise start a new one
-  async function begin(workoutId: string) {
+  async function begin(workoutId: string, workoutName: string) {
     setStartingId(workoutId);
     setBeginError(null);
     try {
       const existing = await getActiveSession(workoutId);
-      const session = existing ?? (await startSession(workoutId));
+      const session = existing ?? (await startSession(workoutId, workoutName));
       router.push({ pathname: '/session/[id]', params: { id: session.id } });
     } catch (e) {
       setBeginError(e instanceof Error ? e.message : 'Could not start workout.');
@@ -79,19 +79,31 @@ export default function HomeScreen() {
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.cardInfo}>
-                <Text style={styles.cardTitle}>{item.name}</Text>
+                <Text style={styles.cardTitle}>
+                  {item.name}
+                  {item.is_temporary ? ' · Temporary' : ''}
+                </Text>
                 <Text style={styles.cardSub}>
-                  {item.last_completed
+                  {item.is_temporary && item.has_active_session
+                    ? 'Temporary workout in progress'
+                    : item.last_completed
                     ? `Last done ${new Date(item.last_completed).toLocaleDateString()}`
                     : 'Never done'}
                 </Text>
               </View>
-              <Pressable onPress={() => router.push({ pathname: '/workout/[id]', params: { id: item.id } })} hitSlop={8}>
-                <Text style={styles.editText}>Edit</Text>
-              </Pressable>
+              {!item.is_temporary && (
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/workout/[id]', params: { id: item.id } })
+                  }
+                  hitSlop={8}
+                >
+                  <Text style={styles.editText}>Edit</Text>
+                </Pressable>
+              )}
               <Pressable
                 style={[styles.beginButton, startingId === item.id && styles.disabled]}
-                onPress={() => begin(item.id)}
+                onPress={() => begin(item.id, item.name)}
                 disabled={startingId !== null}
               >
                 {startingId === item.id ? (

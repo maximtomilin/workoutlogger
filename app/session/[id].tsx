@@ -24,7 +24,11 @@ import {
   stageSessionExerciseSwap,
 } from '@/services/workoutExerciseService';
 import { getWorkout } from '@/services/workoutService';
-import { completeSession, deleteSession, getSession } from '@/services/workoutSessionService';
+import {
+  cancelActiveSession,
+  completeSession,
+  getSession,
+} from '@/services/workoutSessionService';
 import type { Exercise, LoggedSet, WorkoutExerciseWithExercise } from '@/types';
 
 type SavedValues = { reps: string; weight: string };
@@ -180,7 +184,7 @@ export default function SessionScreen() {
         });
 
         if (!active) return;
-        setWorkoutName(workout.name);
+        setWorkoutName(session.workout_name || workout.name);
         setExercises(states);
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : 'Failed to load workout.');
@@ -339,7 +343,7 @@ export default function SessionScreen() {
     setCancelling(true);
     setError(null);
     try {
-      await deleteSession(id);
+      await cancelActiveSession(id);
       router.replace('/');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not cancel workout.');

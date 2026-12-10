@@ -16,8 +16,9 @@ export type Workout = {
   id: string;
   name: string;
   created_at: string;
+  is_temporary?: boolean;
 };
-export type NewWorkout = { name: string };
+export type NewWorkout = { name: string; is_temporary?: boolean };
  
 export type WorkoutExercise = {
   id: string;
@@ -45,6 +46,7 @@ export type WorkoutExerciseWithExercise = WorkoutExercise & {
 export type WorkoutSession = {
   id: string;
   workout_id: string | null;
+  workout_name?: string | null;
   started_at: string;
   completed_at: string | null;
 };

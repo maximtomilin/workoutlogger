@@ -7,7 +7,11 @@ export type WorkoutWithLastCompleted = Workout & {
 };
 
 export async function getWorkouts(): Promise<Workout[]> {
-  const { data, error } = await supabase.from('workouts').select('*').order('name');
+  const { data, error } = await supabase
+    .from('workouts')
+    .select('*')
+    .eq('is_temporary', false)
+    .order('name');
   if (error) throw error;
   return data;
 }
@@ -20,18 +24,26 @@ export async function getWorkoutsWithLastCompleted(): Promise<WorkoutWithLastCom
     .order('name');
   if (error) throw error;
 
-  return data.map(({ workout_sessions, ...workout }: any) => {
-    const dates: string[] = workout_sessions
-      .map((s: { completed_at: string | null }) => s.completed_at)
-      .filter(Boolean);
-    return {
-      ...workout,
-      last_completed: dates.sort().at(-1) ?? null,
-      has_active_session: workout_sessions.some(
-        (s: { completed_at: string | null }) => s.completed_at === null
-      ),
-    };
-  });
+  return data
+    .filter(
+      (workout: any) =>
+        !workout.is_temporary ||
+        workout.workout_sessions.some(
+          (session: { completed_at: string | null }) => !session.completed_at
+        )
+    )
+    .map(({ workout_sessions, ...workout }: any) => {
+      const dates: string[] = workout_sessions
+        .map((s: { completed_at: string | null }) => s.completed_at)
+        .filter(Boolean);
+      return {
+        ...workout,
+        last_completed: dates.sort().at(-1) ?? null,
+        has_active_session: workout_sessions.some(
+          (s: { completed_at: string | null }) => s.completed_at === null
+        ),
+      };
+    });
 }
 
 export async function getWorkout(id: string): Promise<Workout> {

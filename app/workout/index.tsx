@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ExercisePicker from '@/components/ExercisePicker';
 import { addExerciseToWorkout } from '@/services/workoutExerciseService';
 import { createWorkout, deleteWorkout } from '@/services/workoutService';
+import { deleteSession, startSession } from '@/services/workoutSessionService';
 import { parseRepRange } from '@/types/repRange';
 import type { Exercise } from '@/types';
 
@@ -29,6 +30,7 @@ export default function NewWorkoutScreen() {
   const [selected, setSelected] = useState<SelectedExercise[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [temporary, setTemporary] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function addExercise(exercise: Exercise) {
@@ -73,8 +75,9 @@ export default function NewWorkoutScreen() {
     setError(null);
 
     let workoutId: string | null = null;
+    let sessionId: string | null = null;
     try {
-      const workout = await createWorkout({ name: name.trim() });
+      const workout = await createWorkout({ name: name.trim(), is_temporary: temporary });
       workoutId = workout.id;
       for (let i = 0; i < selected.length; i++) {
         const sets = parseInt(selected[i].targetSets, 10);
@@ -87,11 +90,39 @@ export default function NewWorkoutScreen() {
           rep_max: ranges[i].repMax,
         });
       }
-      router.back();
+      if (temporary) {
+        const session = await startSession(workout.id, name.trim());
+        sessionId = session.id;
+        router.replace({ pathname: '/session/[id]', params: { id: session.id } });
+      } else {
+        router.back();
+      }
     } catch (e) {
-      // Don't leave a half-created workout behind
-      if (workoutId) await deleteWorkout(workoutId).catch(() => {});
-      setError(e instanceof Error ? e.message : 'Could not save workout.');
+      const cleanupErrors: string[] = [];
+      if (sessionId) {
+        try {
+          await deleteSession(sessionId);
+        } catch (cleanupError) {
+          cleanupErrors.push(
+            cleanupError instanceof Error ? cleanupError.message : 'Could not remove session.'
+          );
+        }
+      }
+      if (workoutId) {
+        try {
+          await deleteWorkout(workoutId);
+        } catch (cleanupError) {
+          cleanupErrors.push(
+            cleanupError instanceof Error ? cleanupError.message : 'Could not remove workout.'
+          );
+        }
+      }
+      const message = e instanceof Error ? e.message : 'Could not save workout.';
+      setError(
+        cleanupErrors.length > 0
+          ? `${message} Cleanup failed: ${cleanupErrors.join(' ')}`
+          : message
+      );
       setSaving(false);
     }
   }
@@ -160,6 +191,22 @@ export default function NewWorkoutScreen() {
           <Text style={styles.secondaryButtonText}>+ Add exercise</Text>
         </Pressable>
 
+        <Pressable
+          style={styles.temporaryOption}
+          onPress={() => setTemporary((current) => !current)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: temporary }}
+        >
+          <Text style={styles.temporaryMark}>{temporary ? '☑' : '☐'}</Text>
+          <View style={styles.temporaryInfo}>
+            <Text style={styles.label}>Temporary workout</Text>
+            <Text style={styles.help}>
+              Keep your exercise progress and history, but remove this workout when you finish or
+              cancel.
+            </Text>
+          </View>
+        </Pressable>
+
         {error && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
 
@@ -171,7 +218,9 @@ export default function NewWorkoutScreen() {
         {saving ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.primaryButtonText}>Save workout</Text>
+          <Text style={styles.primaryButtonText}>
+            {temporary ? 'Start temporary workout' : 'Save workout'}
+          </Text>
         )}
       </Pressable>
 
@@ -232,5 +281,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   secondaryButtonText: { fontSize: 16, fontWeight: '600' },
+  temporaryOption: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 },
+  temporaryMark: { fontSize: 20, color: '#111' },
+  temporaryInfo: { flex: 1, gap: 4 },
   disabled: { opacity: 0.5 },
 });

@@ -5,6 +5,7 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 ## Features
 
 - Create workouts with a name, exercises, target sets, and optional rep ranges.
+- Start a temporary workout that keeps exercise progress and history but deletes its workout plan when finished or canceled.
 - Edit workouts and manage the exercises in each plan.
 - Start or resume a workout session and log reps and weight for each set.
 - Browse saved exercises and view progress charts.
@@ -36,7 +37,7 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 
 3. Ensure your Supabase database has the tables and relationships used by the app: `exercises`, `workouts`, `workout_exercises`, `workout_sessions`, and `logged_sets`.
 
-   Apply the SQL migration in `supabase/migrations/` to enable persistent exercise swaps and atomic workout completion.
+   Apply all SQL migrations in `supabase/migrations/` in filename order to enable persistent exercise swaps and temporary workouts.
 
 4. Start the Expo development server:
 
