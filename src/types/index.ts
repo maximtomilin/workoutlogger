@@ -36,7 +36,11 @@ export type NewWorkoutExercise = {
   rep_min?: number | null;
   rep_max?: number | null;
 };
-export type WorkoutExerciseWithExercise = WorkoutExercise & { exercise: Exercise };
+export type WorkoutExerciseWithExercise = WorkoutExercise & {
+  exercise: Exercise;
+  original_exercise_id?: string | null;
+  original_exercise?: Exercise | null;
+};
  
 export type WorkoutSession = {
   id: string;

@@ -12,12 +12,9 @@ export async function startSession(workoutId: string): Promise<WorkoutSession> {
 }
 
 export async function completeSession(id: string): Promise<WorkoutSession> {
-  const { data, error } = await supabase
-    .from('workout_sessions')
-    .update({ completed_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single();
+  const { data, error } = await supabase.rpc('complete_workout_session', {
+    p_session_id: id,
+  });
   if (error) throw error;
   return data;
 }

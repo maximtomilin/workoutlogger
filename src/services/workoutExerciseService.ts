@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type {
+  Exercise,
   NewWorkoutExercise,
   WorkoutExercise,
   WorkoutExerciseWithExercise,
@@ -11,11 +12,52 @@ export async function getWorkoutExercises(
 ): Promise<WorkoutExerciseWithExercise[]> {
   const { data, error } = await supabase
     .from('workout_exercises')
-    .select('*, exercise:exercises(*)')
+    .select(
+      '*, exercise:exercises(*), original:workout_exercise_originals!workout_exercise_originals_workout_exercise_id_fkey(original_exercise_id, original_exercise:exercises!workout_exercise_originals_original_exercise_id_fkey(*))'
+    )
     .eq('workout_id', workoutId)
     .order('position');
   if (error) throw error;
-  return data as unknown as WorkoutExerciseWithExercise[];
+  return data.map((row: any) => ({
+    ...row,
+    original_exercise_id: row.original?.original_exercise_id ?? null,
+    original_exercise: row.original?.original_exercise ?? null,
+  })) as WorkoutExerciseWithExercise[];
+}
+
+export type SessionExerciseSwap = {
+  workout_exercise_id: string;
+  replacement_exercise_id: string;
+  exercise: Exercise;
+};
+
+export async function getSessionExerciseSwaps(
+  sessionId: string
+): Promise<SessionExerciseSwap[]> {
+  const { data, error } = await supabase
+    .from('session_exercise_swaps')
+    .select(
+      'workout_exercise_id, replacement_exercise_id, exercise:exercises!session_exercise_swaps_replacement_exercise_id_fkey(*)'
+    )
+    .eq('session_id', sessionId);
+  if (error) throw error;
+  return data as unknown as SessionExerciseSwap[];
+}
+
+export async function stageSessionExerciseSwap(
+  sessionId: string,
+  workoutExerciseId: string,
+  replacementExerciseId: string
+): Promise<void> {
+  const { error } = await supabase.from('session_exercise_swaps').upsert(
+    {
+      session_id: sessionId,
+      workout_exercise_id: workoutExerciseId,
+      replacement_exercise_id: replacementExerciseId,
+    },
+    { onConflict: 'session_id,workout_exercise_id' }
+  );
+  if (error) throw error;
 }
 
 export async function addExerciseToWorkout(item: NewWorkoutExercise): Promise<WorkoutExercise> {

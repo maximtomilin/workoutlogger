@@ -36,6 +36,8 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 
 3. Ensure your Supabase database has the tables and relationships used by the app: `exercises`, `workouts`, `workout_exercises`, `workout_sessions`, and `logged_sets`.
 
+   Apply the SQL migration in `supabase/migrations/` to enable persistent exercise swaps and atomic workout completion.
+
 4. Start the Expo development server:
 
    ```sh

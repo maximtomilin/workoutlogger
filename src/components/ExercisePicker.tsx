@@ -20,9 +20,20 @@ type Props = {
   // May be async; if it throws, the error is shown inside the picker
   onPick: (exercise: Exercise) => void | Promise<void>;
   pickedIds: string[];
+  title?: string;
+  muscleTarget?: string;
+  allowCreate?: boolean;
 };
 
-export default function ExercisePicker({ visible, onClose, onPick, pickedIds }: Props) {
+export default function ExercisePicker({
+  visible,
+  onClose,
+  onPick,
+  pickedIds,
+  title = 'Add exercise',
+  muscleTarget,
+  allowCreate = true,
+}: Props) {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -40,7 +51,11 @@ export default function ExercisePicker({ visible, onClose, onPick, pickedIds }: 
       .finally(() => setLoading(false));
   }, [visible]);
 
-  const filtered = exercises.filter((e) => e.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = exercises.filter(
+    (e) =>
+      (!muscleTarget || e.muscle_target === muscleTarget) &&
+      e.name.toLowerCase().includes(search.toLowerCase())
+  );
 
   async function pick(exercise: Exercise) {
     setError(null);
@@ -75,7 +90,7 @@ export default function ExercisePicker({ visible, onClose, onPick, pickedIds }: 
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.container}>
         <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Add exercise</Text>
+          <Text style={styles.modalTitle}>{title}</Text>
           <Pressable onPress={onClose}>
             <Text style={styles.done}>Done</Text>
           </Pressable>
@@ -116,28 +131,34 @@ export default function ExercisePicker({ visible, onClose, onPick, pickedIds }: 
             />
           )}
 
-          <Text style={styles.label}>Or create a new exercise</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Name, e.g. Preacher curl"
-            value={newName}
-            onChangeText={setNewName}
-          />
-          <View style={styles.chips}>
-            {MUSCLES.map((m) => (
-              <Pressable
-                key={m}
-                style={[styles.chip, newMuscle === m && styles.chipActive]}
-                onPress={() => setNewMuscle(m)}
-              >
-                <Text style={newMuscle === m ? styles.chipTextActive : styles.chipText}>{m}</Text>
+          {allowCreate && (
+            <>
+              <Text style={styles.label}>Or create a new exercise</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Name, e.g. Preacher curl"
+                value={newName}
+                onChangeText={setNewName}
+              />
+              <View style={styles.chips}>
+                {MUSCLES.map((m) => (
+                  <Pressable
+                    key={m}
+                    style={[styles.chip, newMuscle === m && styles.chipActive]}
+                    onPress={() => setNewMuscle(m)}
+                  >
+                    <Text style={newMuscle === m ? styles.chipTextActive : styles.chipText}>
+                      {m}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable style={styles.secondaryButton} onPress={create}>
+                <Text style={styles.secondaryButtonText}>Create & add</Text>
               </Pressable>
-            ))}
-          </View>
+            </>
+          )}
           {error && <Text style={styles.error}>{error}</Text>}
-          <Pressable style={styles.secondaryButton} onPress={create}>
-            <Text style={styles.secondaryButtonText}>Create & add</Text>
-          </Pressable>
         </View>
       </SafeAreaView>
     </Modal>

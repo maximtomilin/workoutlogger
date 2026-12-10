@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ExercisePicker from '@/components/ExercisePicker';
 import {
   deleteSet,
   getLastSetsForExercise,
@@ -17,10 +18,14 @@ import {
   logSet,
   updateSet,
 } from '@/services/loggedSetService';
-import { getWorkoutExercises } from '@/services/workoutExerciseService';
+import {
+  getSessionExerciseSwaps,
+  getWorkoutExercises,
+  stageSessionExerciseSwap,
+} from '@/services/workoutExerciseService';
 import { getWorkout } from '@/services/workoutService';
 import { completeSession, deleteSession, getSession } from '@/services/workoutSessionService';
-import type { LoggedSet, WorkoutExerciseWithExercise } from '@/types';
+import type { Exercise, LoggedSet, WorkoutExerciseWithExercise } from '@/types';
 
 type SavedValues = { reps: string; weight: string };
 
@@ -37,6 +42,7 @@ type ExerciseState = {
   item: WorkoutExerciseWithExercise;
   rows: SetRow[];
   last: LoggedSet[]; // sets from the previous session
+  originalExercise: Exercise;
 };
 
 function emptyRow(exerciseId: string, setNumber: number): SetRow {
@@ -117,6 +123,7 @@ export default function SessionScreen() {
   const [finishing, setFinishing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
+  const [swappingExercise, setSwappingExercise] = useState<ExerciseState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -126,16 +133,28 @@ export default function SessionScreen() {
         const session = await getSession(id);
         if (!session.workout_id) throw new Error('This workout no longer exists.');
 
-        const [workout, items, logged] = await Promise.all([
+        const [workout, items, logged, stagedSwaps] = await Promise.all([
           getWorkout(session.workout_id),
           getWorkoutExercises(session.workout_id),
           getSetsForSession(id),
+          getSessionExerciseSwaps(id),
         ]);
+        const stagedByItem = new Map(stagedSwaps.map((swap) => [swap.workout_exercise_id, swap]));
+        const sessionItems = items.map((item) => {
+          const staged = stagedByItem.get(item.id);
+          return staged
+            ? {
+                ...item,
+                exercise_id: staged.replacement_exercise_id,
+                exercise: staged.exercise,
+              }
+            : item;
+        });
         const lasts = await Promise.all(
-          items.map((i) => getLastSetsForExercise(i.exercise_id, id))
+          sessionItems.map((i) => getLastSetsForExercise(i.exercise_id, id))
         );
 
-        const states: ExerciseState[] = items.map((item, idx) => {
+        const states: ExerciseState[] = sessionItems.map((item, idx) => {
           const rows: SetRow[] = logged
             .filter((s) => s.exercise_id === item.exercise_id)
             .map((s) => ({
@@ -152,7 +171,12 @@ export default function SessionScreen() {
           while (rows.length < target) {
             rows.push(emptyRow(item.exercise_id, next++));
           }
-          return { item, rows, last: lasts[idx] };
+          return {
+            item,
+            rows,
+            last: lasts[idx],
+            originalExercise: items[idx].original_exercise ?? items[idx].exercise,
+          };
         });
 
         if (!active) return;
@@ -197,6 +221,35 @@ export default function SessionScreen() {
           : { ...ex, rows: ex.rows.filter((r) => r.key !== key) }
       )
     );
+  }
+
+  async function swapTo(state: ExerciseState, replacement: Exercise) {
+    if (state.rows.some((row) => row.loggedId !== null)) {
+      throw new Error("Undo this exercise's logged sets before swapping it.");
+    }
+    if (replacement.muscle_target !== state.item.exercise.muscle_target) {
+      throw new Error('Choose an exercise that targets the same muscle group.');
+    }
+
+    const last = await getLastSetsForExercise(replacement.id, id);
+    await stageSessionExerciseSwap(id, state.item.id, replacement.id);
+    const target = state.item.target_sets ?? 3;
+    const rows = Array.from({ length: target }, (_, index) =>
+      emptyRow(replacement.id, index + 1)
+    );
+    setExercises((prev) =>
+      prev.map((current) =>
+        current.item.id === state.item.id
+          ? {
+              ...current,
+              item: { ...current.item, exercise_id: replacement.id, exercise: replacement },
+              rows,
+              last,
+            }
+          : current
+      )
+    );
+    setError(null);
   }
 
   // Tapping the checkmark saves the set. Empty fields reuse last session's values.
@@ -312,80 +365,104 @@ export default function SessionScreen() {
               <Text style={styles.empty}>This workout has no exercises.</Text>
             )}
 
-            {exercises.map(({ item, rows, last }) => (
-              <View key={item.id} style={styles.card}>
-                <Text style={styles.exerciseName}>{item.exercise.name}</Text>
-                <Text style={styles.exerciseMuscle}>{item.exercise.muscle_target}</Text>
-                {item.rep_min !== null && item.rep_max !== null && (
-                  <Text style={styles.target}>
-                    Target: {item.rep_min}–{item.rep_max} reps
-                  </Text>
-                )}
-                <ProgressionHint item={item} rows={rows} last={last} />
+            {exercises.map((state) => {
+              const { item, rows, last, originalExercise } = state;
+              const hasLoggedSets = rows.some((row) => row.loggedId !== null);
+              const isOriginal = item.exercise_id === originalExercise.id;
+              return (
+                <View key={item.id} style={styles.card}>
+                  <Text style={styles.exerciseName}>{item.exercise.name}</Text>
+                  <Text style={styles.exerciseMuscle}>{item.exercise.muscle_target}</Text>
+                  <Pressable
+                    onPress={() => {
+                      if (isOriginal) {
+                        setSwappingExercise(state);
+                      } else {
+                        swapTo(state, originalExercise).catch((e: unknown) =>
+                          setError(e instanceof Error ? e.message : 'Could not swap exercise.')
+                        );
+                      }
+                    }}
+                    disabled={hasLoggedSets}
+                  >
+                    <Text style={[styles.swapText, hasLoggedSets && styles.swapDisabled]}>
+                      {isOriginal ? 'Swap' : 'Swap back'}
+                    </Text>
+                  </Pressable>
+                  {hasLoggedSets && (
+                    <Text style={styles.swapHint}>Undo logged sets before swapping.</Text>
+                  )}
+                  {item.rep_min !== null && item.rep_max !== null && (
+                    <Text style={styles.target}>
+                      Target: {item.rep_min}–{item.rep_max} reps
+                    </Text>
+                  )}
+                  <ProgressionHint item={item} rows={rows} last={last} />
 
-                <View style={styles.headerRow}>
-                  <Text style={[styles.headerText, styles.colSet]}>Set</Text>
-                  <Text style={[styles.headerText, styles.colInput]}>kg</Text>
-                  <Text style={[styles.headerText, styles.colInput]}>Reps</Text>
-                  <View style={styles.colAction} />
-                </View>
+                  <View style={styles.headerRow}>
+                    <Text style={[styles.headerText, styles.colSet]}>Set</Text>
+                    <Text style={[styles.headerText, styles.colInput]}>kg</Text>
+                    <Text style={[styles.headerText, styles.colInput]}>Reps</Text>
+                    <View style={styles.colAction} />
+                  </View>
 
-                {rows.map((row) => {
-                  const prev = last.find((s) => s.set_number === row.setNumber);
-                  const done = row.loggedId !== null;
-                  const weightKey = `${row.key}-weight`;
-                  const repsKey = `${row.key}-reps`;
-                  return (
-                    <View key={row.key} style={styles.setRow}>
-                      <Text style={[styles.setNumber, styles.colSet]}>{row.setNumber}</Text>
-                      <SetInput
-                        value={row.weight}
-                        placeholder={prev ? String(prev.weight_kg) : '0'}
-                        keyboardType="decimal-pad"
-                        done={done}
-                        focused={focused === weightKey}
-                        onChangeText={(t) => patchRow(item.exercise_id, row.key, { weight: t })}
-                        onFocus={() => setFocused(weightKey)}
-                        onBlur={() => {
-                          setFocused(null);
-                          saveEdit(item.exercise_id, row);
-                        }}
-                      />
-                      <SetInput
-                        value={row.reps}
-                        placeholder={prev ? String(prev.reps) : '0'}
-                        keyboardType="number-pad"
-                        done={done}
-                        focused={focused === repsKey}
-                        onChangeText={(t) => patchRow(item.exercise_id, row.key, { reps: t })}
-                        onFocus={() => setFocused(repsKey)}
-                        onBlur={() => {
-                          setFocused(null);
-                          saveEdit(item.exercise_id, row);
-                        }}
-                      />
-                      <View style={[styles.colAction, styles.actions]}>
-                        <Pressable
-                          style={[styles.check, done && styles.checkDone]}
-                          onPress={() => toggleSet(item.exercise_id, row, prev)}
-                        >
-                          <Text style={done ? styles.checkTextDone : styles.checkText}>✓</Text>
-                        </Pressable>
-                        {!done && (
-                          <Pressable onPress={() => removeRow(item.exercise_id, row.key)} hitSlop={8}>
-                            <Text style={styles.remove}>✕</Text>
+                  {rows.map((row) => {
+                    const prev = last.find((s) => s.set_number === row.setNumber);
+                    const done = row.loggedId !== null;
+                    const weightKey = `${row.key}-weight`;
+                    const repsKey = `${row.key}-reps`;
+                    return (
+                      <View key={row.key} style={styles.setRow}>
+                        <Text style={[styles.setNumber, styles.colSet]}>{row.setNumber}</Text>
+                        <SetInput
+                          value={row.weight}
+                          placeholder={prev ? String(prev.weight_kg) : '0'}
+                          keyboardType="decimal-pad"
+                          done={done}
+                          focused={focused === weightKey}
+                          onChangeText={(t) => patchRow(item.exercise_id, row.key, { weight: t })}
+                          onFocus={() => setFocused(weightKey)}
+                          onBlur={() => {
+                            setFocused(null);
+                            saveEdit(item.exercise_id, row);
+                          }}
+                        />
+                        <SetInput
+                          value={row.reps}
+                          placeholder={prev ? String(prev.reps) : '0'}
+                          keyboardType="number-pad"
+                          done={done}
+                          focused={focused === repsKey}
+                          onChangeText={(t) => patchRow(item.exercise_id, row.key, { reps: t })}
+                          onFocus={() => setFocused(repsKey)}
+                          onBlur={() => {
+                            setFocused(null);
+                            saveEdit(item.exercise_id, row);
+                          }}
+                        />
+                        <View style={[styles.colAction, styles.actions]}>
+                          <Pressable
+                            style={[styles.check, done && styles.checkDone]}
+                            onPress={() => toggleSet(item.exercise_id, row, prev)}
+                          >
+                            <Text style={done ? styles.checkTextDone : styles.checkText}>✓</Text>
                           </Pressable>
-                        )}
+                          {!done && (
+                            <Pressable onPress={() => removeRow(item.exercise_id, row.key)} hitSlop={8}>
+                              <Text style={styles.remove}>✕</Text>
+                            </Pressable>
+                          )}
+                        </View>
                       </View>
-                    </View>
-                  );
-                })}
+                    );
+                  })}
 
-                <Pressable style={styles.addSet} onPress={() => addRow(item.exercise_id)}>
-                  <Text style={styles.addSetText}>+ Add set</Text>
-                </Pressable>
-              </View>
-            ))}
+                  <Pressable style={styles.addSet} onPress={() => addRow(item.exercise_id)}>
+                    <Text style={styles.addSetText}>+ Add set</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
 
             {error && <Text style={styles.error}>{error}</Text>}
           </ScrollView>
@@ -414,6 +491,21 @@ export default function SessionScreen() {
               )}
             </Pressable>
           </View>
+          <ExercisePicker
+            visible={swappingExercise !== null}
+            onClose={() => setSwappingExercise(null)}
+            onPick={async (replacement) => {
+              if (swappingExercise) await swapTo(swappingExercise, replacement);
+              setSwappingExercise(null);
+            }}
+            pickedIds={exercises.flatMap((state) => [
+              state.item.exercise_id,
+              state.originalExercise.id,
+            ])}
+            title="Swap exercise"
+            muscleTarget={swappingExercise?.item.exercise.muscle_target}
+            allowCreate={false}
+          />
         </>
       )}
     </SafeAreaView>
@@ -430,6 +522,9 @@ const styles = StyleSheet.create({
   card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3', gap: 8 },
   exerciseName: { fontSize: 18, fontWeight: '700' },
   exerciseMuscle: { color: '#666', marginBottom: 4 },
+  swapText: { color: '#0a84ff', fontWeight: '600', paddingVertical: 4 },
+  swapDisabled: { color: '#999' },
+  swapHint: { color: '#777', fontSize: 12 },
   target: { color: '#444', fontWeight: '600' },
   progressBox: {
     backgroundColor: '#fff6d6',
