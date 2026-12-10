@@ -57,7 +57,7 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <Text style={styles.title}>Workouts</Text>
 
-      <Pressable style={styles.primaryButton} onPress={() => router.push('/workout/new')}>
+      <Pressable style={styles.primaryButton} onPress={() => router.push('/workout')}>
         <Text style={styles.primaryButtonText}>+ New workout</Text>
       </Pressable>
 
@@ -97,7 +97,9 @@ export default function HomeScreen() {
                 {startingId === item.id ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.beginButtonText}>Begin</Text>
+                  <Text style={styles.beginButtonText}>
+                    {item.has_active_session ? 'Continue' : 'Begin'}
+                  </Text>
                 )}
               </Pressable>
             </View>

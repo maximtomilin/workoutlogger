@@ -1,7 +1,10 @@
 import { supabase } from '../lib/supabase';
 import type { NewWorkout, Workout } from './../types';
 
-export type WorkoutWithLastCompleted = Workout & { last_completed: string | null };
+export type WorkoutWithLastCompleted = Workout & {
+  last_completed: string | null;
+  has_active_session: boolean;
+};
 
 export async function getWorkouts(): Promise<Workout[]> {
   const { data, error } = await supabase.from('workouts').select('*').order('name');
@@ -21,7 +24,13 @@ export async function getWorkoutsWithLastCompleted(): Promise<WorkoutWithLastCom
     const dates: string[] = workout_sessions
       .map((s: { completed_at: string | null }) => s.completed_at)
       .filter(Boolean);
-    return { ...workout, last_completed: dates.sort().at(-1) ?? null };
+    return {
+      ...workout,
+      last_completed: dates.sort().at(-1) ?? null,
+      has_active_session: workout_sessions.some(
+        (s: { completed_at: string | null }) => s.completed_at === null
+      ),
+    };
   });
 }
 

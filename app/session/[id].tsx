@@ -19,7 +19,7 @@ import {
 } from '@/services/loggedSetService';
 import { getWorkoutExercises } from '@/services/workoutExerciseService';
 import { getWorkout } from '@/services/workoutService';
-import { completeSession, getSession } from '@/services/workoutSessionService';
+import { completeSession, deleteSession, getSession } from '@/services/workoutSessionService';
 import type { LoggedSet, WorkoutExerciseWithExercise } from '@/types';
 
 type SavedValues = { reps: string; weight: string };
@@ -115,6 +115,7 @@ export default function SessionScreen() {
   const [exercises, setExercises] = useState<ExerciseState[]>([]);
   const [loading, setLoading] = useState(true);
   const [finishing, setFinishing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -281,6 +282,18 @@ export default function SessionScreen() {
     }
   }
 
+  async function cancel() {
+    setCancelling(true);
+    setError(null);
+    try {
+      await deleteSession(id);
+      router.replace('/');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not cancel workout.');
+      setCancelling(false);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <Stack.Screen options={{ headerShown: true, title: workoutName }} />
@@ -379,14 +392,25 @@ export default function SessionScreen() {
 
           <View style={styles.footer}>
             <Pressable
-              style={[styles.primaryButton, finishing && styles.disabled]}
+              style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
               onPress={finish}
-              disabled={finishing}
+              disabled={finishing || cancelling}
             >
               {finishing ? (
                 <ActivityIndicator color="#fff" />
               ) : (
                 <Text style={styles.primaryButtonText}>Finish workout</Text>
+              )}
+            </Pressable>
+            <Pressable
+              style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
+              onPress={cancel}
+              disabled={finishing || cancelling}
+            >
+              {cancelling ? (
+                <ActivityIndicator color="#c00" />
+              ) : (
+                <Text style={styles.cancelButtonText}>Cancel workout</Text>
               )}
             </Pressable>
           </View>
@@ -452,7 +476,7 @@ const styles = StyleSheet.create({
   remove: { color: '#c00', fontSize: 16 },
   addSet: { paddingVertical: 8, alignItems: 'center' },
   addSetText: { fontWeight: '600' },
-  footer: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20 },
+  footer: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, gap: 10 },
   primaryButton: {
     backgroundColor: '#111',
     paddingVertical: 14,
@@ -460,5 +484,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  cancelButton: {
+    borderWidth: 1,
+    borderColor: '#c00',
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  cancelButtonText: { color: '#c00', fontSize: 15, fontWeight: '600' },
   disabled: { opacity: 0.5 },
 });
