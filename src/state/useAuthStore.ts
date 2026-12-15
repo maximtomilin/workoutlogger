@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
-import { login, logout } from '../services/authService';
+import { login, logout, registerAccount } from '../services/authService';
 import type { User } from '../types';
 
 interface AuthState {
@@ -9,6 +9,7 @@ interface AuthState {
   isLoading: boolean;
   authError: string | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
   initializeSession: () => () => void;
 }
@@ -21,6 +22,12 @@ export const useAuthStore = create<AuthState>((set) => ({
   login: async (email, password) => {
     const user = await login(email, password);
     set({ user, isAuthenticated: true, authError: null });
+  },
+  register: async (email, password) => {
+    const result = await registerAccount(email, password);
+    if (result.requiresEmailConfirmation) return true;
+    set({ user: result.user, isAuthenticated: true, authError: null });
+    return false;
   },
   logout: async () => {
     await logout();

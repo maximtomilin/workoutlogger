@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useAuthStore } from '@/state/useAuthStore';
+import { colors } from '@/theme';
 
 export function AuthNavigator() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -13,7 +14,7 @@ export function AuthNavigator() {
   if (isLoading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#111" />
+        <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
   }
@@ -29,6 +30,7 @@ export function AuthNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={!isAuthenticated}>
         <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
       </Stack.Protected>
     </Stack>
   );
@@ -39,6 +41,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
   },
 });

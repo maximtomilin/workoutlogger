@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Link } from 'expo-router';
 import { StyledButton } from '@/components/StyledButton';
 import { useAuthStore } from '@/state/useAuthStore';
+import { colors } from '@/theme';
 
 export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
@@ -79,6 +81,12 @@ export default function LoginScreen() {
             isLoading={submitting}
             testID="login-submit"
           />
+          <Text style={styles.switchPrompt}>
+            Don't have an account?{' '}
+            <Link href="/register" style={styles.switchLink}>
+              Create one
+            </Link>
+          </Text>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -88,7 +96,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
   },
   keyboard: {
     flex: 1,
@@ -102,12 +110,12 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   title: {
-    color: '#111',
+    color: colors.text,
     fontSize: 28,
     fontWeight: '700',
   },
   subtitle: {
-    color: '#666',
+    color: colors.textSecondary,
     fontSize: 16,
     marginTop: -12,
   },
@@ -115,20 +123,29 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    color: '#111',
+    color: colors.text,
     fontSize: 14,
     fontWeight: '600',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 13,
-    color: '#111',
+    color: colors.text,
     fontSize: 16,
+    backgroundColor: colors.surface,
   },
   error: {
     color: '#c00',
+  },
+  switchPrompt: {
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  switchLink: {
+    color: colors.accent,
+    fontWeight: '600',
   },
 });

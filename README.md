@@ -39,7 +39,7 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 
    Apply all SQL migrations in `supabase/migrations/` in filename order to enable persistent exercise swaps, temporary workouts, and per-user data ownership. The first authenticated account to sign in after applying the ownership migration receives the existing workouts, exercises, and history. New records are private to the account that creates them.
 
-   Enable the Email provider in Supabase Authentication and create an account for each user. The app signs in existing accounts with email and password.
+   Enable the Email provider in Supabase Authentication. Users can register with email and password from the app. If email confirmation is enabled, configure the Supabase Site URL and allowed redirect URLs for your app so confirmation links return to it.
 
 4. Start the Expo development server:
 
