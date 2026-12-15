@@ -8,6 +8,10 @@ export async function login(email: string, password: string): Promise<User> {
   });
   if (error) throw new Error(error.message);
   if (!data.user?.email) throw new Error('Supabase returned a user without an email address.');
+
+  const { error: claimError } = await supabase.rpc('claim_legacy_data');
+  if (claimError) throw new Error(claimError.message);
+
   return { id: data.user.id, email: data.user.email };
 }
 

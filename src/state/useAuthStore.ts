@@ -27,24 +27,25 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user: null, isAuthenticated: false, authError: null });
   },
   initializeSession: () => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const email = session?.user.email;
-      if (session?.user && email) {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        set({ user: null, isAuthenticated: false, isLoading: false, authError: null });
+      } else if (event !== 'INITIAL_SESSION' && event !== 'SIGNED_IN' && session?.user.email) {
         set({
-          user: { id: session.user.id, email },
+          user: { id: session.user.id, email: session.user.email },
           isAuthenticated: true,
           isLoading: false,
           authError: null,
         });
-      } else {
-        set({ user: null, isAuthenticated: false, isLoading: false });
       }
     });
 
-    supabase.auth.getSession().then(({ data, error }) => {
+    supabase.auth.getSession().then(async ({ data, error }) => {
       if (error) throw error;
       const authUser = data.session?.user;
       if (authUser?.email) {
+        const { error: claimError } = await supabase.rpc('claim_legacy_data');
+        if (claimError) throw claimError;
         set({
           user: { id: authUser.id, email: authUser.email },
           isAuthenticated: true,
