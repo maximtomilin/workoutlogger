@@ -1,11 +1,11 @@
-import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthNavigator } from '@/components/AuthNavigator';
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <Stack screenOptions={{ headerShown: false }} />
+      <AuthNavigator />
       <StatusBar style="auto" />
     </SafeAreaProvider>
   );

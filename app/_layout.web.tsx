@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { Slot } from 'expo-router';
 import Head from 'expo-router/head';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthNavigator } from '@/components/AuthNavigator';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function RootLayout() {
         <link rel="apple-touch-icon" href="/icon-192.png" />
       </Head>
       <SafeAreaProvider>
-        <Slot />
+        <AuthNavigator />
       </SafeAreaProvider>
     </>
   );

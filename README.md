@@ -39,6 +39,8 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 
    Apply all SQL migrations in `supabase/migrations/` in filename order to enable persistent exercise swaps and temporary workouts.
 
+   Enable the Email provider in Supabase Authentication and create an account for each user. The app signs in existing accounts with email and password.
+
 4. Start the Expo development server:
 
    ```sh

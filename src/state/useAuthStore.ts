@@ -1,61 +1,68 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
+import { login, logout } from '../services/authService';
 import type { User } from '../types';
 
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  authError: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  initializeSession: () => void;
+  initializeSession: () => () => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   isAuthenticated: false,
   isLoading: true,
+  authError: null,
   login: async (email, password) => {
-    set({ isLoading: true });
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(error.message);
-      set({
-        user: { id: data.user.id, email: data.user.email! },
-        isAuthenticated: true,
-        isLoading: false,
-      });
-    } catch (error) {
-      set({ isLoading: false });
-      throw error;
-    }
+    const user = await login(email, password);
+    set({ user, isAuthenticated: true, authError: null });
   },
   logout: async () => {
-    await supabase.auth.signOut();
-    set({ user: null, isAuthenticated: false });
+    await logout();
+    set({ user: null, isAuthenticated: false, authError: null });
   },
   initializeSession: () => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const email = session?.user.email;
+      if (session?.user && email) {
         set({
-          user: { id: data.session.user.id, email: data.session.user.email! },
+          user: { id: session.user.id, email },
           isAuthenticated: true,
           isLoading: false,
+          authError: null,
         });
       } else {
-        set({ isLoading: false });
+        set({ user: null, isAuthenticated: false, isLoading: false });
       }
     });
 
-    supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) throw error;
+      const authUser = data.session?.user;
+      if (authUser?.email) {
         set({
-          user: { id: session.user.id, email: session.user.email! },
+          user: { id: authUser.id, email: authUser.email },
           isAuthenticated: true,
+          isLoading: false,
+          authError: null,
         });
       } else {
-        set({ user: null, isAuthenticated: false });
+        set({ user: null, isAuthenticated: false, isLoading: false, authError: null });
       }
+    }).catch((error: unknown) => {
+      set({
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        authError: error instanceof Error ? error.message : 'Could not restore your session.',
+      });
     });
+
+    return () => subscription.unsubscribe();
   },
 }));

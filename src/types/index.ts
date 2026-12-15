@@ -1,4 +1,9 @@
 
+export type User = {
+  id: string;
+  email: string;
+};
+
 export type Exercise = {
   id: string;
   name: string;

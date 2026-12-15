@@ -7,14 +7,18 @@ import {
   type WorkoutWithLastCompleted,
 } from '@/services/workoutService';
 import { getActiveSession, startSession } from '@/services/workoutSessionService';
+import { useAuthStore } from '@/state/useAuthStore';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const [workouts, setWorkouts] = useState<WorkoutWithLastCompleted[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [beginError, setBeginError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   // Reload every time the screen comes into focus (e.g. after saving a workout)
   useFocusEffect(
@@ -53,15 +57,32 @@ export default function HomeScreen() {
     }
   }
 
+  async function signOut() {
+    setLogoutError(null);
+    try {
+      await logout();
+    } catch (e) {
+      setLogoutError(e instanceof Error ? e.message : 'Could not sign out.');
+    }
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <Text style={styles.title}>Workouts</Text>
+      <View style={styles.header}>
+        <View style={styles.headerInfo}>
+          <Text style={styles.title}>Workouts</Text>
+          {user?.email && <Text style={styles.email}>{user.email}</Text>}
+        </View>
+        <Pressable onPress={signOut} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.signOut}>Sign out</Text>
+        </Pressable>
+      </View>
 
       <Pressable style={styles.primaryButton} onPress={() => router.push('/workout')}>
         <Text style={styles.primaryButtonText}>+ New workout</Text>
       </Pressable>
 
-
+      {logoutError && <Text style={styles.error}>{logoutError}</Text>}
       {beginError && <Text style={styles.error}>{beginError}</Text>}
 
       {loading ? (
@@ -124,7 +145,11 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: '#fff', width: '100%', maxWidth: 520, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  headerInfo: { flex: 1 },
   title: { fontSize: 28, fontWeight: '700', marginBottom: 16 },
+  email: { color: '#666', marginTop: -12 },
+  signOut: { color: '#0a84ff', fontWeight: '600' },
   primaryButton: {
     backgroundColor: '#111',
     paddingVertical: 14,
