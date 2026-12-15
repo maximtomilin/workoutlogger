@@ -22,15 +22,15 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   default: {
-    backgroundColor: '#e5e7eb',
+    backgroundColor: '#E5E5E5',
   },
   success: {
-    backgroundColor: '#d1fae5',
+    backgroundColor: '#E5E5E5',
   },
   warning: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#E5E5E5',
   },
   error: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: '#E5E5E5',
   },
 });

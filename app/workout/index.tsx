@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   empty: { color: '#888' },
-  error: { color: '#c00' },
+  error: { color: '#444' },
   exerciseCard: { padding: 12, borderRadius: 10, backgroundColor: '#f3f3f3', gap: 10 },
   exerciseTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exerciseInfo: { flex: 1 },
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   fieldLabel: { color: '#666', marginRight: 6 },
-  remove: { fontSize: 18, color: '#c00', paddingHorizontal: 4 },
+  remove: { fontSize: 18, color: '#444', paddingHorizontal: 4 },
   primaryButton: {
     backgroundColor: '#111',
     margin: 20,

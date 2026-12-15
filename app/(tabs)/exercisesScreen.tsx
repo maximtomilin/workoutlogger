@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   center: { marginTop: 40 },
   list: { gap: 10, paddingBottom: 20 },
   empty: { textAlign: 'center', color: '#888', marginTop: 40 },
-  error: { color: '#c00' },
+  error: { color: '#444' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -155,5 +155,5 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
   },
   chipText: { color: '#444', fontSize: 13 },
-  edit: { color: '#0a84ff', fontWeight: '600' },
+  edit: { color: '#111', fontWeight: '600' },
 });

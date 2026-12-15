@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   empty: { color: '#888' },
-  error: { color: '#c00' },
+  error: { color: '#444' },
   spacer: { marginVertical: 20 },
   modalHeader: {
     flexDirection: 'row',
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   modalTitle: { fontSize: 22, fontWeight: '700' },
-  done: { fontSize: 16, fontWeight: '600', color: '#0a84ff' },
+  done: { fontSize: 16, fontWeight: '600', color: '#111' },
   list: { maxHeight: 220 },
   row: {
     flexDirection: 'row',

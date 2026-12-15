@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   error: {
-    color: '#c00',
+    color: '#444',
   },
   switchPrompt: {
     color: colors.textSecondary,

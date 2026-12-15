@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   content: { padding: 20, gap: 16 },
   muscle: { color: '#666' },
   empty: { color: '#888', textAlign: 'center', marginTop: 20 },
-  error: { color: '#c00', padding: 20 },
+  error: { color: '#444', padding: 20 },
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#f3f3f3', alignItems: 'center' },
   statValue: { fontSize: 18, fontWeight: '700' },

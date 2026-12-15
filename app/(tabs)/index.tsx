@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   headerInfo: { flex: 1 },
   title: { fontSize: 28, fontWeight: '700', marginBottom: 16 },
   email: { color: '#666', marginTop: -12 },
-  signOut: { color: '#0a84ff', fontWeight: '600' },
+  signOut: { color: '#111', fontWeight: '600' },
   primaryButton: {
     backgroundColor: '#111',
     paddingVertical: 14,
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   center: { marginTop: 40 },
   list: { gap: 12 },
   empty: { textAlign: 'center', color: '#888', marginTop: 40 },
-  error: { color: '#c00', marginBottom: 12 },
+  error: { color: '#444', marginBottom: 12 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,6 +182,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   beginButtonText: { color: '#fff', fontWeight: '600' },
-  editText: { color: '#0a84ff', fontWeight: '600' },
+  editText: { color: '#111', fontWeight: '600' },
   disabled: { opacity: 0.5 },
 });

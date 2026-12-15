@@ -489,7 +489,7 @@ export default function SessionScreen() {
               disabled={finishing || cancelling}
             >
               {cancelling ? (
-                <ActivityIndicator color="#c00" />
+                <ActivityIndicator color="#444" />
               ) : (
                 <Text style={styles.cancelButtonText}>Cancel workout</Text>
               )}
@@ -522,22 +522,22 @@ const styles = StyleSheet.create({
   content: { padding: 20, gap: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },
   hint: { color: '#666', fontSize: 13, lineHeight: 18 },
   empty: { color: '#888', textAlign: 'center', marginTop: 20 },
-  error: { color: '#c00' },
+  error: { color: '#444' },
   card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3', gap: 8 },
   exerciseName: { fontSize: 18, fontWeight: '700' },
   exerciseMuscle: { color: '#666', marginBottom: 4 },
-  swapText: { color: '#0a84ff', fontWeight: '600', paddingVertical: 4 },
+  swapText: { color: '#111', fontWeight: '600', paddingVertical: 4 },
   swapDisabled: { color: '#999' },
   swapHint: { color: '#777', fontSize: 12 },
   target: { color: '#444', fontWeight: '600' },
   progressBox: {
-    backgroundColor: '#fff6d6',
+    backgroundColor: '#F2F2F2',
     borderWidth: 1,
-    borderColor: '#f0d46a',
+    borderColor: '#D5D5D5',
     borderRadius: 8,
     padding: 10,
   },
-  progressText: { color: '#5c4a00', fontSize: 13, lineHeight: 18 },
+  progressText: { color: '#444', fontSize: 13, lineHeight: 18 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerText: { color: '#666', fontSize: 12, fontWeight: '600', textAlign: 'center' },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -557,8 +557,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     backgroundColor: '#fff',
   },
-  inputDone: { backgroundColor: '#e3f5e6', borderColor: '#7cc78b' },
-  inputFocused: { borderColor: '#0a84ff', borderWidth: 2 },
+  inputDone: { backgroundColor: '#F2F2F2', borderColor: '#999' },
+  inputFocused: { borderColor: '#111', borderWidth: 2 },
   check: {
     width: 32,
     height: 32,
@@ -569,10 +569,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#fff',
   },
-  checkDone: { backgroundColor: '#2e9e4f', borderColor: '#2e9e4f' },
+  checkDone: { backgroundColor: '#111', borderColor: '#111' },
   checkText: { color: '#bbb', fontWeight: '700' },
   checkTextDone: { color: '#fff', fontWeight: '700' },
-  remove: { color: '#c00', fontSize: 16 },
+  remove: { color: '#444', fontSize: 16 },
   addSet: { paddingVertical: 8, alignItems: 'center' },
   addSetText: { fontWeight: '600' },
   footer: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, gap: 10 },
@@ -585,11 +585,11 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   cancelButton: {
     borderWidth: 1,
-    borderColor: '#c00',
+    borderColor: '#444',
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
   },
-  cancelButtonText: { color: '#c00', fontSize: 15, fontWeight: '600' },
+  cancelButtonText: { color: '#444', fontSize: 15, fontWeight: '600' },
   disabled: { opacity: 0.5 },
 });
