@@ -5,8 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { exportText } from '@/services/exportActions';
 import { getWorkoutExports, type WorkoutExport } from '@/services/exportService';
 import { deleteSession } from '@/services/workoutSessionService';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 export default function HistoryScreen() {
+  const theme = useAppTheme();
+  const styles = useAppStyles(baseStyles);
   const [sessions, setSessions] = useState<WorkoutExport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +76,7 @@ export default function HistoryScreen() {
       {error && <Text style={styles.error}>{error}</Text>}
 
       {loading ? (
-        <ActivityIndicator style={styles.center} />
+        <ActivityIndicator style={styles.center} color={theme.accent} />
       ) : (
         <FlatList
           data={sessions}
@@ -172,7 +175,7 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 20,

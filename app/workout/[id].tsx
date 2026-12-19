@@ -22,6 +22,7 @@ import {
 import { deleteWorkout, getWorkout } from '@/services/workoutService';
 import { parseRepRange } from '@/types/repRange';
 import type { Exercise, WorkoutExerciseWithExercise } from '@/types';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 const DEFAULT_SETS = 3;
 
@@ -37,6 +38,8 @@ function summary(item: WorkoutExerciseWithExercise): string {
 }
 
 export default function EditWorkoutScreen() {
+  const theme = useAppTheme();
+  const styles = useAppStyles(baseStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [name, setName] = useState('Edit workout');
@@ -174,7 +177,7 @@ export default function EditWorkoutScreen() {
       <Stack.Screen options={{ headerShown: true, title: name }} />
 
       {loading ? (
-        <ActivityIndicator style={styles.center} />
+        <ActivityIndicator style={styles.center} color={theme.accent} />
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.label}>Exercises</Text>
@@ -314,7 +317,7 @@ export default function EditWorkoutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   center: { marginTop: 40 },
   content: { padding: 20, gap: 12 },
@@ -327,7 +330,7 @@ const styles = StyleSheet.create({
   rowActions: { flexDirection: 'row', gap: 14 },
   exerciseName: { fontSize: 16, fontWeight: '600' },
   exerciseSub: { color: '#666', marginTop: 2 },
-  edit: { color: '#111', fontWeight: '600' },
+  edit: { color: '#0a84ff', fontWeight: '600' },
   remove: { color: '#444', fontWeight: '600' },
   fieldsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   smallInput: {

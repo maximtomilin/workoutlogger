@@ -13,9 +13,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import EditExerciseModal from '@/components/EditExerciseModal';
 import { getExercises } from '@/services/exerciseService';
 import type { Exercise } from '@/types';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 export default function ExercisesScreen() {
   const router = useRouter();
+  const theme = useAppTheme();
+  const styles = useAppStyles(baseStyles);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +77,7 @@ export default function ExercisesScreen() {
       />
 
       {loading ? (
-        <ActivityIndicator style={styles.center} />
+        <ActivityIndicator style={styles.center} color={theme.accent} />
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
       ) : (
@@ -114,7 +117,7 @@ export default function ExercisesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 20,
@@ -155,5 +158,5 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
   },
   chipText: { color: '#444', fontSize: 13 },
-  edit: { color: '#111', fontWeight: '600' },
+  edit: { color: '#0a84ff', fontWeight: '600' },
 });

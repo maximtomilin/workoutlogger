@@ -4,8 +4,10 @@ import { Link } from 'expo-router';
 import { StyledButton } from '@/components/StyledButton';
 import { useAuthStore } from '@/state/useAuthStore';
 import { colors } from '@/theme';
+import { useAppStyles } from '@/theme/useAppTheme';
 
 export default function LoginScreen() {
+  const styles = useAppStyles(baseStyles);
   const login = useAuthStore((state) => state.login);
   const authError = useAuthStore((state) => state.authError);
   const [email, setEmail] = useState('');
@@ -93,7 +95,7 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

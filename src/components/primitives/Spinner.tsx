@@ -1,4 +1,5 @@
 import { ActivityIndicator, StyleSheet } from 'react-native';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 interface SpinnerProps {
   size?: 'small' | 'large';
@@ -6,7 +7,8 @@ interface SpinnerProps {
 }
 
 export function Spinner({ size = 'small', color }: SpinnerProps) {
-  return <ActivityIndicator size={size} color={color} style={styles.base} />;
+  const theme = useAppTheme();
+  return <ActivityIndicator size={size} color={color ?? theme.accent} style={styles.base} />;
 }
 
 const styles = StyleSheet.create({

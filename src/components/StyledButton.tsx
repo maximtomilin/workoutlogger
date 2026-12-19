@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet } from 'react-native';
 import { Spinner } from './primitives/Spinner';
 import { Text } from './primitives/Text';
-import { colors, spacing } from '@/theme';
+import { spacing } from '@/theme';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 interface StyledButtonProps {
   label: string;
@@ -18,6 +19,9 @@ export function StyledButton({
   isLoading = false,
   testID,
 }: StyledButtonProps) {
+  const theme = useAppTheme();
+  const styles = useAppStyles(baseStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -36,7 +40,7 @@ export function StyledButton({
         <Text 
           weight="bold" 
           size="md" 
-          color={variant === 'primary' ? '#FFFFFF' : colors.text}
+          color={variant === 'primary' ? theme.primaryText : theme.text}
         >
           {label}
         </Text>
@@ -45,7 +49,7 @@ export function StyledButton({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -62,12 +66,12 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   primary: {
-    backgroundColor: colors.accent,
+    backgroundColor: '#111',
   },
   secondary: {
-    backgroundColor: colors.surface,
+    backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: '#ddd',
   },
   pressed: {
     opacity: 0.8,

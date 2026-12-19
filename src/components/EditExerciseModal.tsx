@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MUSCLES } from '@/types/muscles';
 import { deleteExercise, updateExercise } from '@/services/exerciseService';
 import type { Exercise } from '@/types';
+import { useAppStyles } from '@/theme/useAppTheme';
  
 type Props = {
   exercise: Exercise | null; // the modal is visible while this is set
@@ -23,6 +24,7 @@ type Props = {
 };
  
 export default function EditExerciseModal({ exercise, onClose, onSaved, onDeleted }: Props) {
+  const styles = useAppStyles(baseStyles);
   const [name, setName] = useState('');
   const [muscle, setMuscle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -159,7 +161,7 @@ export default function EditExerciseModal({ exercise, onClose, onSaved, onDelete
   );
 }
  
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', width: '100%', maxWidth: 520, alignSelf: 'center' },
   header: {
     flexDirection: 'row',

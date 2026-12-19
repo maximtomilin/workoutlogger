@@ -30,6 +30,7 @@ import {
   getSession,
 } from '@/services/workoutSessionService';
 import type { Exercise, LoggedSet, WorkoutExerciseWithExercise } from '@/types';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 type SavedValues = { reps: string; weight: string };
 
@@ -72,6 +73,8 @@ type SetInputProps = {
 };
 
 function SetInput({ done, focused, ...props }: SetInputProps) {
+  const styles = useAppStyles(baseStyles);
+
   return (
     <TextInput
       {...props}
@@ -98,6 +101,7 @@ function ProgressionHint({
   rows: SetRow[];
   last: LoggedSet[];
 }) {
+  const styles = useAppStyles(baseStyles);
   const prev = last[last.length - 1];
   if (item.rep_max === null || !prev || prev.reps < item.rep_max) return null;
 
@@ -119,6 +123,8 @@ function ProgressionHint({
 }
 
 export default function SessionScreen() {
+  const theme = useAppTheme();
+  const styles = useAppStyles(baseStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [workoutName, setWorkoutName] = useState('Workout');
@@ -126,6 +132,7 @@ export default function SessionScreen() {
   const [loading, setLoading] = useState(true);
   const [finishing, setFinishing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [confirmingFinish, setConfirmingFinish] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [swappingExercise, setSwappingExercise] = useState<ExerciseState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -327,6 +334,21 @@ export default function SessionScreen() {
     }
   }
 
+  function requestFinish() {
+    const incomplete = exercises.filter((state) => {
+      const targetSets = state.item.target_sets ?? 3;
+      const completedSets = state.rows.filter((row) => row.loggedId !== null).length;
+      return completedSets < targetSets;
+    });
+
+    if (incomplete.length > 0) {
+      setConfirmingFinish(true);
+      return;
+    }
+
+    finish();
+  }
+
   async function finish() {
     setFinishing(true);
     setError(null);
@@ -356,7 +378,7 @@ export default function SessionScreen() {
       <Stack.Screen options={{ headerShown: true, title: workoutName }} />
 
       {loading ? (
-        <ActivityIndicator style={styles.center} />
+        <ActivityIndicator style={styles.center} color={theme.accent} />
       ) : (
         <>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -472,28 +494,56 @@ export default function SessionScreen() {
           </ScrollView>
 
           <View style={styles.footer}>
-            <Pressable
-              style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
-              onPress={finish}
-              disabled={finishing || cancelling}
-            >
-              {finishing ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.primaryButtonText}>Finish workout</Text>
-              )}
-            </Pressable>
-            <Pressable
-              style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
-              onPress={cancel}
-              disabled={finishing || cancelling}
-            >
-              {cancelling ? (
-                <ActivityIndicator color="#444" />
-              ) : (
-                <Text style={styles.cancelButtonText}>Cancel workout</Text>
-              )}
-            </Pressable>
+            {confirmingFinish ? (
+              <View style={styles.finishWarning}>
+                <Text style={styles.finishWarningText}>
+                  Some exercises haven't been completed. Go back to your workout or finish anyway?
+                </Text>
+                <Pressable
+                  style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
+                  onPress={() => setConfirmingFinish(false)}
+                  disabled={finishing || cancelling}
+                >
+                  <Text style={styles.cancelButtonText}>Back to workout</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
+                  onPress={finish}
+                  disabled={finishing || cancelling}
+                >
+                  {finishing ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Finish anyway</Text>
+                  )}
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
+                  onPress={requestFinish}
+                  disabled={finishing || cancelling}
+                >
+                  {finishing ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Finish workout</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
+                  onPress={cancel}
+                  disabled={finishing || cancelling}
+                >
+                  {cancelling ? (
+                    <ActivityIndicator color={theme.secondaryText} />
+                  ) : (
+                    <Text style={styles.cancelButtonText}>Cancel workout</Text>
+                  )}
+                </Pressable>
+              </>
+            )}
           </View>
           <ExercisePicker
             visible={swappingExercise !== null}
@@ -516,7 +566,7 @@ export default function SessionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   center: { marginTop: 40 },
   content: { padding: 20, gap: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },
@@ -526,7 +576,7 @@ const styles = StyleSheet.create({
   card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3', gap: 8 },
   exerciseName: { fontSize: 18, fontWeight: '700' },
   exerciseMuscle: { color: '#666', marginBottom: 4 },
-  swapText: { color: '#111', fontWeight: '600', paddingVertical: 4 },
+  swapText: { color: '#0a84ff', fontWeight: '600', paddingVertical: 4 },
   swapDisabled: { color: '#999' },
   swapHint: { color: '#777', fontSize: 12 },
   target: { color: '#444', fontWeight: '600' },
@@ -557,8 +607,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     backgroundColor: '#fff',
   },
-  inputDone: { backgroundColor: '#F2F2F2', borderColor: '#999' },
-  inputFocused: { borderColor: '#111', borderWidth: 2 },
+  inputDone: { backgroundColor: '#e3f5e6', borderColor: '#7cc78b' },
+  inputFocused: { borderColor: '#0a84ff', borderWidth: 2 },
   check: {
     width: 32,
     height: 32,
@@ -569,13 +619,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#fff',
   },
-  checkDone: { backgroundColor: '#111', borderColor: '#111' },
+  checkDone: { backgroundColor: '#2e9e4f', borderColor: '#2e9e4f' },
   checkText: { color: '#bbb', fontWeight: '700' },
   checkTextDone: { color: '#fff', fontWeight: '700' },
   remove: { color: '#444', fontSize: 16 },
   addSet: { paddingVertical: 8, alignItems: 'center' },
   addSetText: { fontWeight: '600' },
   footer: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, gap: 10 },
+  finishWarning: {
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#FFF8E1',
+    borderWidth: 1,
+    borderColor: '#E6C86E',
+  },
+  finishWarningText: { color: '#5C4810', fontSize: 14, lineHeight: 20 },
   primaryButton: {
     backgroundColor: '#111',
     paddingVertical: 14,

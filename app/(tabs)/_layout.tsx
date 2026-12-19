@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -20,16 +21,23 @@ function icon(active: IconName, inactive: IconName) {
 }
 
 export default function TabsLayout() {
+  const theme = useAppTheme();
+
   return (
     <Tabs
-        screenOptions={{
-            headerShown: false,
-            tabBarActiveTintColor: '#111',
-            tabBarInactiveTintColor: '#999',
-            tabBarShowLabel: false,
-            tabBarStyle: { height: 85, paddingTop: 8 },
-        }}
-        >
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: theme.text,
+        tabBarInactiveTintColor: theme.mutedText,
+        tabBarShowLabel: false,
+        tabBarStyle: {
+          height: 85,
+          paddingTop: 8,
+          backgroundColor: theme.surface,
+          borderTopColor: theme.border,
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{ title: 'Home', tabBarIcon: icon('home', 'home-outline') }}
@@ -41,6 +49,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="historyScreen"
         options={{ title: 'History', tabBarIcon: icon('time', 'time-outline') }}
+      />
+      <Tabs.Screen
+        name="profileScreen"
+        options={{ title: 'Profile', tabBarIcon: icon('person-circle', 'person-circle-outline') }}
       />
     </Tabs>
   );

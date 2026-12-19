@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 export type ChartPoint = { time: number; value: number };
 
@@ -20,6 +21,7 @@ const formatDate = (time: number) =>
 
 export default function ProgressChart({ points, height = 220 }: Props) {
   const [width, setWidth] = useState(0);
+  const theme = useAppTheme();
 
   const values = points.map((p) => p.value);
   const min = Math.min(...values);
@@ -52,7 +54,7 @@ export default function ProgressChart({ points, height = 220 }: Props) {
               x2={width - PAD_RIGHT}
               y1={y(tick)}
               y2={y(tick)}
-              stroke="#e5e5e5"
+              stroke={theme.border}
               strokeWidth={1}
             />
           ))}
@@ -62,7 +64,7 @@ export default function ProgressChart({ points, height = 220 }: Props) {
               x={PAD_LEFT - 8}
               y={y(tick) + 4}
               fontSize={11}
-              fill="#888"
+              fill={theme.mutedText}
               textAnchor="end"
             >
               {Number(tick.toFixed(1))}
@@ -70,7 +72,7 @@ export default function ProgressChart({ points, height = 220 }: Props) {
           ))}
 
           {points.length > 1 && (
-            <Polyline points={line} fill="none" stroke="#111" strokeWidth={2.5} />
+            <Polyline points={line} fill="none" stroke={theme.accent} strokeWidth={2.5} />
           )}
           {points.map((p) => (
             <Circle
@@ -78,8 +80,8 @@ export default function ProgressChart({ points, height = 220 }: Props) {
               cx={x(p.time)}
               cy={y(p.value)}
               r={4.5}
-              fill="#111"
-              stroke="#fff"
+              fill={theme.accent}
+              stroke={theme.surface}
               strokeWidth={2}
             />
           ))}
@@ -89,21 +91,27 @@ export default function ProgressChart({ points, height = 220 }: Props) {
               x={x(t0)}
               y={height - 8}
               fontSize={11}
-              fill="#888"
+              fill={theme.mutedText}
               textAnchor="middle"
             >
               {formatDate(t0)}
             </SvgText>
           ) : (
             <>
-              <SvgText x={PAD_LEFT} y={height - 8} fontSize={11} fill="#888" textAnchor="start">
+              <SvgText
+                x={PAD_LEFT}
+                y={height - 8}
+                fontSize={11}
+                fill={theme.mutedText}
+                textAnchor="start"
+              >
                 {formatDate(t0)}
               </SvgText>
               <SvgText
                 x={width - PAD_RIGHT}
                 y={height - 8}
                 fontSize={11}
-                fill="#888"
+                fill={theme.mutedText}
                 textAnchor="end"
               >
                 {formatDate(t1)}

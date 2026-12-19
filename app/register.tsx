@@ -12,8 +12,10 @@ import { Link } from 'expo-router';
 import { StyledButton } from '@/components/StyledButton';
 import { useAuthStore } from '@/state/useAuthStore';
 import { colors } from '@/theme';
+import { useAppStyles } from '@/theme/useAppTheme';
 
 export default function RegisterScreen() {
+  const styles = useAppStyles(baseStyles);
   const register = useAuthStore((state) => state.register);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -146,7 +148,7 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

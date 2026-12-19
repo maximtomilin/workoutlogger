@@ -6,6 +6,7 @@ import ProgressChart from '@/components/ProgressChart';
 import { getExercise } from '@/services/exerciseService';
 import { getExerciseProgress, type ProgressPoint } from '@/services/progressService';
 import type { Exercise } from '@/types';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -13,6 +14,8 @@ const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 export default function ExerciseProgressScreen() {
+  const theme = useAppTheme();
+  const styles = useAppStyles(baseStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [points, setPoints] = useState<ProgressPoint[]>([]);
@@ -49,7 +52,7 @@ export default function ExerciseProgressScreen() {
       <Stack.Screen options={{ headerShown: true, title: exercise?.name ?? 'Progress' }} />
 
       {loading ? (
-        <ActivityIndicator style={styles.center} />
+        <ActivityIndicator style={styles.center} color={theme.accent} />
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
       ) : (
@@ -111,7 +114,7 @@ export default function ExerciseProgressScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', width: '100%', maxWidth: 520, alignSelf: 'center' },
   center: { marginTop: 40 },
   content: { padding: 20, gap: 16 },

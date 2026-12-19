@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { createExercise, getExercises } from '@/services/exerciseService';
 import { MUSCLES } from '@/types/muscles';
 import type { Exercise } from '@/types';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 type Props = {
   visible: boolean;
@@ -34,6 +35,8 @@ export default function ExercisePicker({
   muscleTarget,
   allowCreate = true,
 }: Props) {
+  const theme = useAppTheme();
+  const styles = useAppStyles(baseStyles);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -105,7 +108,7 @@ export default function ExercisePicker({
           />
 
           {loading ? (
-            <ActivityIndicator style={styles.spacer} />
+            <ActivityIndicator style={styles.spacer} color={theme.accent} />
           ) : (
             <FlatList
               data={filtered}
@@ -165,7 +168,7 @@ export default function ExercisePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   content: { padding: 20, gap: 12 },
   label: { fontSize: 14, fontWeight: '600', color: '#444', marginTop: 8 },

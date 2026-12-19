@@ -16,6 +16,7 @@ import { createWorkout, deleteWorkout } from '@/services/workoutService';
 import { deleteSession, startSession } from '@/services/workoutSessionService';
 import { parseRepRange } from '@/types/repRange';
 import type { Exercise } from '@/types';
+import { useAppStyles } from '@/theme/useAppTheme';
 
 type SelectedExercise = {
   exercise: Exercise;
@@ -25,6 +26,7 @@ type SelectedExercise = {
 };
 
 export default function NewWorkoutScreen() {
+  const styles = useAppStyles(baseStyles);
   const router = useRouter();
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<SelectedExercise[]>([]);
@@ -234,7 +236,7 @@ export default function NewWorkoutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   content: { padding: 20, gap: 12 },
   label: { fontSize: 14, fontWeight: '600', color: '#444', marginTop: 8 },
