@@ -26,6 +26,12 @@
       "expo-asset",
       "expo-font",
       "expo-status-bar",
+      [
+        "expo-navigation-bar",
+        {
+          "style": "light"
+        }
+      ],
       "expo-sharing"
     ],
     "experiments": {
