@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -179,13 +179,12 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Profile & settings</Text>
-        <View style={styles.card}>
+        <CollapsibleSection title="Account">
           <Text style={styles.label}>Signed in as</Text>
           <Text style={styles.email}>{user?.email ?? 'Unknown account'}</Text>
-        </View>
+        </CollapsibleSection>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Weekly workout goal</Text>
+        <CollapsibleSection title="Weekly workout goal">
           <Text style={styles.description}>
             Your streak increases for each day you complete a workout. If you miss a weekly goal,
             it resets when the next week begins.
@@ -307,10 +306,9 @@ export default function ProfileScreen() {
           </Pressable>
           {streakError && <Text style={styles.error}>{streakError}</Text>}
           {streakMessage && <Text style={styles.success}>{streakMessage}</Text>}
-        </View>
+        </CollapsibleSection>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Friends</Text>
+        <CollapsibleSection title="Friends">
           <Text style={styles.label}>Your friend code</Text>
           {loadingFriends && !friendOverview ? (
             <ActivityIndicator color={theme.accent} />
@@ -415,9 +413,9 @@ export default function ProfileScreen() {
               {loadingFriends ? 'Refreshing…' : 'Refresh friends'}
             </Text>
           </Pressable>
-        </View>
+        </CollapsibleSection>
 
-        <View style={styles.card}>
+        <CollapsibleSection title="Appearance">
           <View style={styles.settingRow}>
             <View style={styles.settingInfo}>
               <Text style={styles.settingTitle}>Dark mode</Text>
@@ -433,7 +431,7 @@ export default function ProfileScreen() {
               accessibilityState={{ checked: darkMode }}
             />
           </View>
-        </View>
+        </CollapsibleSection>
 
         {error && <Text style={styles.error}>{error}</Text>}
 
@@ -454,6 +452,26 @@ export default function ProfileScreen() {
   );
 }
 
+function CollapsibleSection({ title, children }: { title: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const styles = useAppStyles(baseStyles);
+
+  return (
+    <View style={styles.card}>
+      <Pressable
+        style={styles.sectionHeader}
+        onPress={() => setExpanded((current) => !current)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+      >
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text style={styles.sectionChevron}>{expanded ? '▼' : '▶'}</Text>
+      </Pressable>
+      {expanded && <View style={styles.sectionContent}>{children}</View>}
+    </View>
+  );
+}
+
 const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
@@ -467,7 +485,15 @@ const baseStyles = StyleSheet.create({
     gap: 16,
   },
   title: { fontSize: 28, fontWeight: '700' },
-  card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3', gap: 6 },
+  card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3' },
+  sectionHeader: {
+    minHeight: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionChevron: { fontSize: 14, color: '#666' },
+  sectionContent: { gap: 6, marginTop: 10 },
   label: { color: '#666', fontSize: 13 },
   email: { fontSize: 16, fontWeight: '600' },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
