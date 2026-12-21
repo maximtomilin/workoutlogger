@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase';
 
 export type Friend = {
   user_id: string;
-  email: string;
+  display_name: string;
   friend_code: string;
   streak_count: number;
 };
@@ -10,7 +10,7 @@ export type Friend = {
 export type FriendRequest = {
   request_id: string;
   user_id: string;
-  email: string;
+  display_name: string;
   friend_code: string;
   direction: 'incoming' | 'outgoing';
   created_at: string;

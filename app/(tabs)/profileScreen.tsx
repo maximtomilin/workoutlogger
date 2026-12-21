@@ -16,6 +16,7 @@ import {
   sendFriendRequest,
   type FriendOverview,
 } from '@/services/friendService';
+import { getMyDisplayName, saveMyDisplayName } from '@/services/profileService';
 import {
   getMyStreak,
   saveStreakSettings,
@@ -52,6 +53,12 @@ export default function ProfileScreen() {
   const [loadingFriends, setLoadingFriends] = useState(true);
   const [friendAction, setFriendAction] = useState<string | null>(null);
   const [friendView, setFriendView] = useState<'find' | 'list'>('list');
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [displayNameInput, setDisplayNameInput] = useState('');
+  const [loadingDisplayName, setLoadingDisplayName] = useState(true);
+  const [savingDisplayName, setSavingDisplayName] = useState(false);
+  const [displayNameError, setDisplayNameError] = useState<string | null>(null);
+  const [displayNameMessage, setDisplayNameMessage] = useState<string | null>(null);
   const [streakSettings, setStreakSettings] = useState<StreakSummary | null>(null);
   const [goalMode, setGoalMode] = useState<StreakGoalMode>('weekly_target');
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
@@ -89,10 +96,42 @@ export default function ProfileScreen() {
     }
   }, []);
 
+  const loadDisplayName = useCallback(async () => {
+    setLoadingDisplayName(true);
+    setDisplayNameError(null);
+    try {
+      const current = await getMyDisplayName();
+      setDisplayName(current);
+      setDisplayNameInput(current ?? '');
+    } catch (e) {
+      setDisplayNameError(e instanceof Error ? e.message : 'Could not load your screen name.');
+    } finally {
+      setLoadingDisplayName(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadFriendOverview();
     void loadStreak();
-  }, [loadFriendOverview, loadStreak, user?.id]);
+    void loadDisplayName();
+  }, [loadDisplayName, loadFriendOverview, loadStreak, user?.id]);
+
+  async function saveDisplayName() {
+    setSavingDisplayName(true);
+    setDisplayNameError(null);
+    setDisplayNameMessage(null);
+    try {
+      const normalizedName = displayNameInput.trim();
+      await saveMyDisplayName(normalizedName);
+      setDisplayName(normalizedName);
+      setDisplayNameInput(normalizedName);
+      setDisplayNameMessage('Screen name saved.');
+    } catch (e) {
+      setDisplayNameError(e instanceof Error ? e.message : 'Could not save your screen name.');
+    } finally {
+      setSavingDisplayName(false);
+    }
+  }
 
   function toggleDay(day: number) {
     setSelectedDays((current) =>
@@ -181,8 +220,44 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Profile & settings</Text>
         <CollapsibleSection title="Account">
-          <Text style={styles.label}>Signed in as</Text>
-          <Text style={styles.email}>{user?.email ?? 'Unknown account'}</Text>
+          <Text style={styles.label}>Screen name</Text>
+          {loadingDisplayName ? (
+            <ActivityIndicator color={theme.accent} />
+          ) : (
+            <Text style={styles.email}>
+              {displayName ?? user?.email ?? 'Unknown account'}
+            </Text>
+          )}
+          {user?.email && <Text style={styles.description}>{user.email}</Text>}
+          <View style={styles.addFriendRow}>
+            <TextInput
+              value={displayNameInput}
+              onChangeText={(value) => {
+                setDisplayNameInput(value);
+                setDisplayNameError(null);
+                setDisplayNameMessage(null);
+              }}
+              placeholder="Choose a screen name"
+              placeholderTextColor="#888"
+              autoCapitalize="words"
+              autoCorrect={false}
+              maxLength={32}
+              style={styles.friendCodeInput}
+              accessibilityLabel="Screen name"
+            />
+            <Pressable
+              style={[styles.smallButton, savingDisplayName && styles.disabled]}
+              onPress={saveDisplayName}
+              disabled={savingDisplayName}
+              accessibilityRole="button"
+            >
+              <Text style={styles.smallButtonText}>
+                {savingDisplayName ? 'Saving…' : 'Save'}
+              </Text>
+            </Pressable>
+          </View>
+          {displayNameError && <Text style={styles.error}>{displayNameError}</Text>}
+          {displayNameMessage && <Text style={styles.success}>{displayNameMessage}</Text>}
         </CollapsibleSection>
 
         <CollapsibleSection title="Weekly workout goal">
@@ -383,7 +458,7 @@ export default function ProfileScreen() {
               {friendOverview?.requests.map((request) => (
                 <View key={request.request_id} style={styles.friendRow}>
                   <View style={styles.friendInfo}>
-                    <Text style={styles.friendEmail}>{request.email}</Text>
+                    <Text style={styles.friendEmail}>{request.display_name}</Text>
                     <Text style={styles.description}>
                       {request.direction === 'incoming'
                         ? `Code: ${request.friend_code}`
@@ -420,7 +495,7 @@ export default function ProfileScreen() {
               {friendOverview?.friends.map((friend) => (
                 <View key={friend.user_id} style={styles.friendRow}>
                   <View style={styles.friendInfo}>
-                    <Text style={styles.friendEmail}>{friend.email}</Text>
+                    <Text style={styles.friendEmail}>{friend.display_name}</Text>
                     <Text style={styles.description}>Code: {friend.friend_code}</Text>
                   </View>
                   <View style={styles.friendStreak}>

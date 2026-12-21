@@ -8,6 +8,7 @@ import {
 } from '@/services/workoutService';
 import { getActiveSession, startSession } from '@/services/workoutSessionService';
 import { getMyStreak } from '@/services/streakService';
+import { getMyDisplayName } from '@/services/profileService';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
@@ -23,6 +24,8 @@ export default function HomeScreen() {
   const [beginError, setBeginError] = useState<string | null>(null);
   const [streak, setStreak] = useState<number | null>(null);
   const [streakError, setStreakError] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [displayNameError, setDisplayNameError] = useState<string | null>(null);
 
   // Reload every time the screen comes into focus (e.g. after saving a workout)
   useFocusEffect(
@@ -51,6 +54,17 @@ export default function HomeScreen() {
             setStreakError(e instanceof Error ? e.message : 'Could not load your streak.');
           }
         });
+      getMyDisplayName()
+        .then((name) => {
+          if (!active) return;
+          setDisplayName(name);
+          setDisplayNameError(null);
+        })
+        .catch((e: unknown) => {
+          if (active) {
+            setDisplayNameError(e instanceof Error ? e.message : 'Could not load your screen name.');
+          }
+        });
       return () => {
         active = false;
       };
@@ -77,7 +91,9 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View style={styles.headerInfo}>
           <Text style={styles.title}>Workouts</Text>
-          {user?.email && <Text style={styles.email}>{user.email}</Text>}
+          {(displayName || user?.email) && (
+            <Text style={styles.email}>{displayName ?? user?.email}</Text>
+          )}
         </View>
       </View>
 
@@ -87,6 +103,9 @@ export default function HomeScreen() {
 
       {beginError && <Text style={styles.error}>{beginError}</Text>}
       {streakError && <Text style={styles.error}>Could not load streak: {streakError}</Text>}
+      {displayNameError && (
+        <Text style={styles.error}>Could not load screen name: {displayNameError}</Text>
+      )}
 
       {loading ? (
         <ActivityIndicator style={styles.center} color={theme.accent} />
