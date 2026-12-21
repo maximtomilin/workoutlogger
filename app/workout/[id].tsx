@@ -4,6 +4,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -18,6 +19,7 @@ import {
   getWorkoutExercises,
   removeExerciseFromWorkout,
   updateWorkoutExercise,
+  updateWorkoutExerciseRepRanges,
 } from '@/services/workoutExerciseService';
 import { deleteWorkout, getWorkout } from '@/services/workoutService';
 import { parseRepRange } from '@/types/repRange';
@@ -49,6 +51,7 @@ export default function EditWorkoutScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>({ sets: '', min: '', max: '' });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [updatingRepRanges, setUpdatingRepRanges] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -57,6 +60,8 @@ export default function EditWorkoutScreen() {
   // Next free position, kept in a ref so quick taps in the picker can't reuse a number
   const nextPosition = useRef(0);
   const pending = useRef<Set<string>>(new Set());
+  const repRangesEnabled =
+    items.length > 0 && items.every((item) => item.rep_min !== null && item.rep_max !== null);
 
   useEffect(() => {
     let active = true;
@@ -91,6 +96,8 @@ export default function EditWorkoutScreen() {
         exercise_id: exercise.id,
         position,
         target_sets: DEFAULT_SETS,
+        rep_min: repRangesEnabled ? 6 : null,
+        rep_max: repRangesEnabled ? 10 : null,
       });
       setItems((prev) => [...prev, { ...saved, exercise }]);
     } finally {
@@ -129,6 +136,32 @@ export default function EditWorkoutScreen() {
       setError(e instanceof Error ? e.message : 'Could not save changes.');
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function toggleRepRanges(enabled: boolean) {
+    setUpdatingRepRanges(true);
+    setError(null);
+    try {
+      const updated = await updateWorkoutExerciseRepRanges(id, enabled);
+      const updatesById = new Map(updated.map((item) => [item.id, item]));
+      setItems((prev) =>
+        prev.map((item) => {
+          const update = updatesById.get(item.id);
+          return update ? { ...item, ...update } : item;
+        })
+      );
+      if (editingId !== null) {
+        setDraft((current) => ({
+          ...current,
+          min: enabled ? '6' : '',
+          max: enabled ? '10' : '',
+        }));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not update rep ranges.');
+    } finally {
+      setUpdatingRepRanges(false);
     }
   }
 
@@ -180,6 +213,23 @@ export default function EditWorkoutScreen() {
         <ActivityIndicator style={styles.center} color={theme.accent} />
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.repRangeToggle}>
+            <View style={styles.repRangeCopy}>
+              <Text style={styles.repRangeTitle}>Rep ranges for all exercises</Text>
+              <Text style={styles.repRangeDescription}>
+                Sets every exercise to 6–10 reps. Turning this off clears all ranges.
+              </Text>
+            </View>
+            <Switch
+              value={repRangesEnabled}
+              onValueChange={toggleRepRanges}
+              disabled={items.length === 0 || updatingRepRanges || savingEdit}
+              trackColor={{ false: theme.border, true: theme.accent }}
+              thumbColor={repRangesEnabled ? '#FFFFFF' : '#F4F4F4'}
+              accessibilityLabel="Rep ranges for all exercises"
+            />
+          </View>
+
           <Text style={styles.label}>Exercises</Text>
           {items.length === 0 && <Text style={styles.empty}>No exercises in this workout.</Text>}
 
@@ -194,10 +244,18 @@ export default function EditWorkoutScreen() {
                   </View>
                   {!editing && (
                     <View style={styles.rowActions}>
-                      <Pressable onPress={() => startEdit(item)} hitSlop={8}>
+                      <Pressable
+                        onPress={() => startEdit(item)}
+                        hitSlop={8}
+                        disabled={updatingRepRanges}
+                      >
                         <Text style={styles.edit}>Edit</Text>
                       </Pressable>
-                      <Pressable onPress={() => removeItem(item.id)} hitSlop={8}>
+                      <Pressable
+                        onPress={() => removeItem(item.id)}
+                        hitSlop={8}
+                        disabled={updatingRepRanges}
+                      >
                         <Text style={styles.remove}>Remove</Text>
                       </Pressable>
                     </View>
@@ -211,6 +269,7 @@ export default function EditWorkoutScreen() {
                         style={styles.smallInput}
                         keyboardType="number-pad"
                         value={draft.sets}
+                        editable={!updatingRepRanges}
                         onChangeText={(t) => setDraft((d) => ({ ...d, sets: t }))}
                       />
                       <Text style={styles.fieldLabel}>sets</Text>
@@ -219,6 +278,7 @@ export default function EditWorkoutScreen() {
                         keyboardType="number-pad"
                         placeholder="8"
                         value={draft.min}
+                        editable={!updatingRepRanges}
                         onChangeText={(t) => setDraft((d) => ({ ...d, min: t }))}
                       />
                       <Text style={styles.fieldLabel}>to</Text>
@@ -227,6 +287,7 @@ export default function EditWorkoutScreen() {
                         keyboardType="number-pad"
                         placeholder="12"
                         value={draft.max}
+                        editable={!updatingRepRanges}
                         onChangeText={(t) => setDraft((d) => ({ ...d, max: t }))}
                       />
                       <Text style={styles.fieldLabel}>reps</Text>
@@ -235,14 +296,17 @@ export default function EditWorkoutScreen() {
                       <Pressable
                         style={styles.cancelButton}
                         onPress={() => setEditingId(null)}
-                        disabled={savingEdit}
+                        disabled={savingEdit || updatingRepRanges}
                       >
                         <Text style={styles.cancelText}>Cancel</Text>
                       </Pressable>
                       <Pressable
-                        style={[styles.saveButton, savingEdit && styles.disabled]}
+                        style={[
+                          styles.saveButton,
+                          (savingEdit || updatingRepRanges) && styles.disabled,
+                        ]}
                         onPress={() => saveEdit(item)}
-                        disabled={savingEdit}
+                        disabled={savingEdit || updatingRepRanges}
                       >
                         {savingEdit ? (
                           <ActivityIndicator color="#fff" />
@@ -257,7 +321,11 @@ export default function EditWorkoutScreen() {
             );
           })}
 
-          <Pressable style={styles.secondaryButton} onPress={() => setPickerOpen(true)}>
+          <Pressable
+            style={[styles.secondaryButton, updatingRepRanges && styles.disabled]}
+            onPress={() => setPickerOpen(true)}
+            disabled={updatingRepRanges}
+          >
             <Text style={styles.secondaryButtonText}>+ Add exercise</Text>
           </Pressable>
 
@@ -321,6 +389,18 @@ const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   center: { marginTop: 40 },
   content: { padding: 20, gap: 12 },
+  repRangeToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: 14,
+    borderRadius: 10,
+    backgroundColor: '#f3f3f3',
+  },
+  repRangeCopy: { flex: 1, gap: 4 },
+  repRangeTitle: { fontSize: 15, fontWeight: '600' },
+  repRangeDescription: { fontSize: 13, color: '#666' },
   label: { fontSize: 14, fontWeight: '600', color: '#444' },
   empty: { color: '#888' },
   error: { color: '#444' },

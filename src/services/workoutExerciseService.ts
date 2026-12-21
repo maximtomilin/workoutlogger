@@ -80,6 +80,19 @@ export async function updateWorkoutExercise(
   return data;
 }
 
+export async function updateWorkoutExerciseRepRanges(
+  workoutId: string,
+  enabled: boolean
+): Promise<WorkoutExercise[]> {
+  const { data, error } = await supabase
+    .from('workout_exercises')
+    .update({ rep_min: enabled ? 6 : null, rep_max: enabled ? 10 : null })
+    .eq('workout_id', workoutId)
+    .select();
+  if (error) throw error;
+  return data;
+}
+
 export async function removeExerciseFromWorkout(id: string): Promise<void> {
   const { error } = await supabase.from('workout_exercises').delete().eq('id', id);
   if (error) throw error;
