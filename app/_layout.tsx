@@ -13,7 +13,7 @@ export default function RootLayout() {
       <AuthNavigator />
       <StatusBar style={darkMode ? 'light' : 'dark'} />
       {Platform.OS === 'android' && (
-        <NavigationBar style={darkMode ? 'light' : 'dark'} />
+        <NavigationBar style={darkMode ? 'dark' : 'light'} />
       )}
     </SafeAreaProvider>
   );
