@@ -11,6 +11,7 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 - Browse saved exercises and view progress charts.
 - Review completed workouts, including duration and training volume.
 - Export workout history as a text file.
+- Share a personal friend code, send and respond to friend requests, and view accepted friends.
 
 ## Requirements
 
@@ -37,7 +38,7 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 
 3. Ensure your Supabase database has the tables and relationships used by the app: `exercises`, `workouts`, `workout_exercises`, `workout_sessions`, and `logged_sets`.
 
-   Apply all SQL migrations in `supabase/migrations/` in filename order to enable persistent exercise swaps, temporary workouts, and per-user data ownership. The first authenticated account to sign in after applying the ownership migration receives the existing workouts, exercises, and history. New records are private to the account that creates them.
+   Apply all SQL migrations in `supabase/migrations/` in filename order to enable persistent exercise swaps, temporary workouts, per-user data ownership, and friend requests. The first authenticated account to sign in after applying the ownership migration receives the existing workouts, exercises, and history. New records are private to the account that creates them.
 
    Enable the Email provider in Supabase Authentication. Users can register with email and password from the app. If email confirmation is enabled, configure the Supabase Site URL and allowed redirect URLs for your app so confirmation links return to it.
 
