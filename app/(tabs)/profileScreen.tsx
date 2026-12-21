@@ -51,6 +51,7 @@ export default function ProfileScreen() {
   const [friendMessage, setFriendMessage] = useState<string | null>(null);
   const [loadingFriends, setLoadingFriends] = useState(true);
   const [friendAction, setFriendAction] = useState<string | null>(null);
+  const [friendView, setFriendView] = useState<'find' | 'list'>('list');
   const [streakSettings, setStreakSettings] = useState<StreakSummary | null>(null);
   const [goalMode, setGoalMode] = useState<StreakGoalMode>('weekly_target');
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
@@ -308,111 +309,143 @@ export default function ProfileScreen() {
           {streakMessage && <Text style={styles.success}>{streakMessage}</Text>}
         </CollapsibleSection>
 
-        <CollapsibleSection title="Friends">
-          <Text style={styles.label}>Your friend code</Text>
-          {loadingFriends && !friendOverview ? (
-            <ActivityIndicator color={theme.accent} />
-          ) : (
-            <Text style={styles.friendCode}>
-              {friendOverview?.friendCode ?? 'Unavailable'}
-            </Text>
-          )}
-          <Text style={styles.description}>Share this code so others can add you.</Text>
-
-          <View style={styles.addFriendRow}>
-            <TextInput
-              value={friendCodeInput}
-              onChangeText={setFriendCodeInput}
-              placeholder="Enter a friend code"
-              placeholderTextColor="#888"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              style={styles.friendCodeInput}
-              accessibilityLabel="Friend code"
-            />
+        <CollapsibleSection
+          title="Friends"
+          onExpand={() => setFriendView('list')}
+        >
+          <View style={styles.goalModeRow}>
             <Pressable
-              style={[
-                styles.smallButton,
-                (!friendCodeInput.trim() || friendAction !== null) && styles.disabled,
-              ]}
-              onPress={submitFriendRequest}
-              disabled={!friendCodeInput.trim() || friendAction !== null}
-              accessibilityRole="button"
+              style={[styles.goalModeButton, friendView === 'find' && styles.goalModeSelected]}
+              onPress={() => setFriendView('find')}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: friendView === 'find' }}
             >
-              <Text style={styles.smallButtonText}>
-                {friendAction === 'send' ? 'Sending…' : 'Add'}
+              <Text style={[styles.goalModeText, friendView === 'find' && styles.goalModeTextSelected]}>
+                Find by code
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.goalModeButton, friendView === 'list' && styles.goalModeSelected]}
+              onPress={() => setFriendView('list')}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: friendView === 'list' }}
+            >
+              <Text style={[styles.goalModeText, friendView === 'list' && styles.goalModeTextSelected]}>
+                Friend list
               </Text>
             </Pressable>
           </View>
 
-          <Text style={styles.subheading}>Friend requests</Text>
-          {!loadingFriends && friendOverview?.requests.length === 0 && (
-            <Text style={styles.description}>No pending friend requests.</Text>
-          )}
-          {friendOverview?.requests.map((request) => (
-            <View key={request.request_id} style={styles.friendRow}>
-              <View style={styles.friendInfo}>
-                <Text style={styles.friendEmail}>{request.email}</Text>
-                <Text style={styles.description}>
-                  {request.direction === 'incoming'
-                    ? `Code: ${request.friend_code}`
-                    : 'Request sent'}
+          {friendView === 'find' ? (
+            <>
+              <Text style={styles.label}>Your friend code</Text>
+              {loadingFriends && !friendOverview ? (
+                <ActivityIndicator color={theme.accent} />
+              ) : (
+                <Text style={styles.friendCode}>
+                  {friendOverview?.friendCode ?? 'Unavailable'}
                 </Text>
-              </View>
-              {request.direction === 'incoming' ? (
-                <View style={styles.requestActions}>
-                  <Pressable
-                    style={styles.smallButton}
-                    onPress={() => handleFriendRequest(request.request_id, true)}
-                    disabled={friendAction !== null}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.smallButtonText}>Accept</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.secondaryButton}
-                    onPress={() => handleFriendRequest(request.request_id, false)}
-                    disabled={friendAction !== null}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.secondaryButtonText}>Decline</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-          ))}
+              )}
+              <Text style={styles.description}>Share this code so others can add you.</Text>
 
-          <Text style={styles.subheading}>Your friends</Text>
-          {!loadingFriends && friendOverview?.friends.length === 0 && (
-            <Text style={styles.description}>Your accepted friends will appear here.</Text>
-          )}
-          {friendOverview?.friends.map((friend) => (
-            <View key={friend.user_id} style={styles.friendRow}>
-              <View style={styles.friendInfo}>
-                <Text style={styles.friendEmail}>{friend.email}</Text>
-                <Text style={styles.description}>Code: {friend.friend_code}</Text>
+              <View style={styles.addFriendRow}>
+                <TextInput
+                  value={friendCodeInput}
+                  onChangeText={setFriendCodeInput}
+                  placeholder="Enter a friend code"
+                  placeholderTextColor="#888"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  style={styles.friendCodeInput}
+                  accessibilityLabel="Friend code"
+                />
+                <Pressable
+                  style={[
+                    styles.smallButton,
+                    (!friendCodeInput.trim() || friendAction !== null) && styles.disabled,
+                  ]}
+                  onPress={submitFriendRequest}
+                  disabled={!friendCodeInput.trim() || friendAction !== null}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.smallButtonText}>
+                    {friendAction === 'send' ? 'Sending…' : 'Add'}
+                  </Text>
+                </Pressable>
               </View>
-              <View style={styles.friendStreak}>
-                <Text style={styles.friendStreakText}>
-                  {friend.streak_count}
-                  {friend.streak_count >= 5 ? ' 🔥' : ''}
+            </>
+          ) : (
+            <>
+              <Text style={styles.subheading}>Friend requests</Text>
+              {!loadingFriends && friendOverview?.requests.length === 0 && (
+                <Text style={styles.description}>No pending friend requests.</Text>
+              )}
+              {friendOverview?.requests.map((request) => (
+                <View key={request.request_id} style={styles.friendRow}>
+                  <View style={styles.friendInfo}>
+                    <Text style={styles.friendEmail}>{request.email}</Text>
+                    <Text style={styles.description}>
+                      {request.direction === 'incoming'
+                        ? `Code: ${request.friend_code}`
+                        : 'Request sent'}
+                    </Text>
+                  </View>
+                  {request.direction === 'incoming' ? (
+                    <View style={styles.requestActions}>
+                      <Pressable
+                        style={styles.smallButton}
+                        onPress={() => handleFriendRequest(request.request_id, true)}
+                        disabled={friendAction !== null}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.smallButtonText}>Accept</Text>
+                      </Pressable>
+                      <Pressable
+                        style={styles.secondaryButton}
+                        onPress={() => handleFriendRequest(request.request_id, false)}
+                        disabled={friendAction !== null}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.secondaryButtonText}>Decline</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+
+              <Text style={styles.subheading}>Your friends</Text>
+              {!loadingFriends && friendOverview?.friends.length === 0 && (
+                <Text style={styles.description}>Your accepted friends will appear here.</Text>
+              )}
+              {friendOverview?.friends.map((friend) => (
+                <View key={friend.user_id} style={styles.friendRow}>
+                  <View style={styles.friendInfo}>
+                    <Text style={styles.friendEmail}>{friend.email}</Text>
+                    <Text style={styles.description}>Code: {friend.friend_code}</Text>
+                  </View>
+                  <View style={styles.friendStreak}>
+                    <Text style={styles.friendStreakText}>
+                      {friend.streak_count}
+                      {friend.streak_count >= 5 ? ' 🔥' : ''}
+                    </Text>
+                    <Text style={styles.friendStreakLabel}>day streak</Text>
+                  </View>
+                </View>
+              ))}
+              <Pressable
+                style={styles.refreshButton}
+                onPress={() => void loadFriendOverview()}
+                disabled={loadingFriends || friendAction !== null}
+                accessibilityRole="button"
+              >
+                <Text style={styles.refreshText}>
+                  {loadingFriends ? 'Refreshing…' : 'Refresh friends'}
                 </Text>
-                <Text style={styles.friendStreakLabel}>day streak</Text>
-              </View>
-            </View>
-          ))}
+              </Pressable>
+            </>
+          )}
           {friendError && <Text style={styles.error}>{friendError}</Text>}
           {friendMessage && <Text style={styles.success}>{friendMessage}</Text>}
-          <Pressable
-            style={styles.refreshButton}
-            onPress={() => void loadFriendOverview()}
-            disabled={loadingFriends || friendAction !== null}
-            accessibilityRole="button"
-          >
-            <Text style={styles.refreshText}>
-              {loadingFriends ? 'Refreshing…' : 'Refresh friends'}
-            </Text>
-          </Pressable>
         </CollapsibleSection>
 
         <CollapsibleSection title="Appearance">
@@ -452,15 +485,29 @@ export default function ProfileScreen() {
   );
 }
 
-function CollapsibleSection({ title, children }: { title: string; children: ReactNode }) {
+function CollapsibleSection({
+  title,
+  children,
+  onExpand,
+}: {
+  title: string;
+  children: ReactNode;
+  onExpand?: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const styles = useAppStyles(baseStyles);
+
+  function toggleExpanded() {
+    const nextExpanded = !expanded;
+    setExpanded(nextExpanded);
+    if (nextExpanded) onExpand?.();
+  }
 
   return (
     <View style={styles.card}>
       <Pressable
         style={styles.sectionHeader}
-        onPress={() => setExpanded((current) => !current)}
+        onPress={toggleExpanded}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
       >
