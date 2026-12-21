@@ -4,6 +4,7 @@ export type Friend = {
   user_id: string;
   email: string;
   friend_code: string;
+  streak_count: number;
 };
 
 export type FriendRequest = {

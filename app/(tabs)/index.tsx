@@ -7,6 +7,7 @@ import {
   type WorkoutWithLastCompleted,
 } from '@/services/workoutService';
 import { getActiveSession, startSession } from '@/services/workoutSessionService';
+import { getMyStreak } from '@/services/streakService';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
@@ -20,6 +21,8 @@ export default function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [beginError, setBeginError] = useState<string | null>(null);
+  const [streak, setStreak] = useState<number | null>(null);
+  const [streakError, setStreakError] = useState<string | null>(null);
 
   // Reload every time the screen comes into focus (e.g. after saving a workout)
   useFocusEffect(
@@ -36,6 +39,17 @@ export default function HomeScreen() {
         })
         .finally(() => {
           if (active) setLoading(false);
+        });
+      getMyStreak()
+        .then((current) => {
+          if (!active) return;
+          setStreak(current.streak_count);
+          setStreakError(null);
+        })
+        .catch((e: unknown) => {
+          if (active) {
+            setStreakError(e instanceof Error ? e.message : 'Could not load your streak.');
+          }
         });
       return () => {
         active = false;
@@ -72,6 +86,7 @@ export default function HomeScreen() {
       </Pressable>
 
       {beginError && <Text style={styles.error}>{beginError}</Text>}
+      {streakError && <Text style={styles.error}>Could not load streak: {streakError}</Text>}
 
       {loading ? (
         <ActivityIndicator style={styles.center} color={theme.accent} />
@@ -81,7 +96,7 @@ export default function HomeScreen() {
         <FlatList
           data={workouts}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, streak !== null && styles.streakList]}
           ListEmptyComponent={
             <Text style={styles.empty}>No workouts yet. Create your first one!</Text>
           }
@@ -127,6 +142,18 @@ export default function HomeScreen() {
           )}
         />
       )}
+      {streak !== null && (
+        <View
+          pointerEvents="none"
+          style={[styles.streakBadge, streak >= 5 && styles.streakBadgeOnFire]}
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={`Current workout streak: ${streak} days`}
+        >
+          {streak >= 5 && <Text style={styles.streakFlame}>🔥</Text>}
+          <Text style={styles.streakCount}>{streak}</Text>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -147,6 +174,7 @@ const baseStyles = StyleSheet.create({
   primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   center: { marginTop: 40 },
   list: { gap: 12 },
+  streakList: { paddingBottom: 92 },
   empty: { textAlign: 'center', color: '#888', marginTop: 40 },
   error: { color: '#444', marginBottom: 12 },
   card: {
@@ -170,5 +198,20 @@ const baseStyles = StyleSheet.create({
   },
   beginButtonText: { color: '#fff', fontWeight: '600' },
   editText: { color: '#0a84ff', fontWeight: '600' },
+  streakBadge: {
+    position: 'absolute',
+    right: 20,
+    bottom: 24,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#333',
+    elevation: 4,
+  },
+  streakBadgeOnFire: { backgroundColor: '#f97316' },
+  streakFlame: { fontSize: 16, position: 'absolute', top: -5, right: -2 },
+  streakCount: { color: '#fff', fontSize: 22, fontWeight: '700' },
   disabled: { opacity: 0.5 },
 });

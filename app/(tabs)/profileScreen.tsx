@@ -16,9 +16,25 @@ import {
   sendFriendRequest,
   type FriendOverview,
 } from '@/services/friendService';
+import {
+  getMyStreak,
+  saveStreakSettings,
+  type StreakGoalMode,
+  type StreakSummary,
+} from '@/services/streakService';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useSettingsStore } from '@/state/useSettingsStore';
 import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+
+const WEEK_DAYS = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 7, label: 'Sun' },
+];
 
 export default function ProfileScreen() {
   const user = useAuthStore((state) => state.user);
@@ -35,6 +51,14 @@ export default function ProfileScreen() {
   const [friendMessage, setFriendMessage] = useState<string | null>(null);
   const [loadingFriends, setLoadingFriends] = useState(true);
   const [friendAction, setFriendAction] = useState<string | null>(null);
+  const [streakSettings, setStreakSettings] = useState<StreakSummary | null>(null);
+  const [goalMode, setGoalMode] = useState<StreakGoalMode>('weekly_target');
+  const [selectedDays, setSelectedDays] = useState<number[]>([]);
+  const [weeklyGoal, setWeeklyGoal] = useState(3);
+  const [loadingStreak, setLoadingStreak] = useState(true);
+  const [savingStreak, setSavingStreak] = useState(false);
+  const [streakError, setStreakError] = useState<string | null>(null);
+  const [streakMessage, setStreakMessage] = useState<string | null>(null);
 
   const loadFriendOverview = useCallback(async () => {
     setLoadingFriends(true);
@@ -48,9 +72,66 @@ export default function ProfileScreen() {
     }
   }, []);
 
+  const loadStreak = useCallback(async () => {
+    setLoadingStreak(true);
+    setStreakError(null);
+    try {
+      const current = await getMyStreak();
+      setStreakSettings(current);
+      setGoalMode(current.goal_mode);
+      setSelectedDays(current.days_of_week);
+      setWeeklyGoal(current.weekly_goal);
+    } catch (e) {
+      setStreakError(e instanceof Error ? e.message : 'Could not load your streak settings.');
+    } finally {
+      setLoadingStreak(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadFriendOverview();
-  }, [loadFriendOverview, user?.id]);
+    void loadStreak();
+  }, [loadFriendOverview, loadStreak, user?.id]);
+
+  function toggleDay(day: number) {
+    setSelectedDays((current) =>
+      current.includes(day)
+        ? current.filter((value) => value !== day)
+        : [...current, day].sort((a, b) => a - b)
+    );
+    setStreakError(null);
+    setStreakMessage(null);
+  }
+
+  function changeGoalMode(mode: StreakGoalMode) {
+    setGoalMode(mode);
+    setStreakError(null);
+    setStreakMessage(null);
+  }
+
+  async function saveGoal() {
+    if (goalMode === 'scheduled_days' && selectedDays.length === 0) {
+      setStreakError('Select at least one day for your weekly goal.');
+      return;
+    }
+
+    setSavingStreak(true);
+    setStreakError(null);
+    setStreakMessage(null);
+    try {
+      await saveStreakSettings({
+        goalMode,
+        daysOfWeek: goalMode === 'scheduled_days' ? selectedDays : [],
+        weeklyGoal: goalMode === 'scheduled_days' ? selectedDays.length : weeklyGoal,
+      });
+      setStreakMessage('Weekly goal saved.');
+      await loadStreak();
+    } catch (e) {
+      setStreakError(e instanceof Error ? e.message : 'Could not save your weekly goal.');
+    } finally {
+      setSavingStreak(false);
+    }
+  }
 
   async function submitFriendRequest() {
     setFriendAction('send');
@@ -101,6 +182,131 @@ export default function ProfileScreen() {
         <View style={styles.card}>
           <Text style={styles.label}>Signed in as</Text>
           <Text style={styles.email}>{user?.email ?? 'Unknown account'}</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Weekly workout goal</Text>
+          <Text style={styles.description}>
+            Your streak increases for each day you complete a workout. If you miss a weekly goal,
+            it resets when the next week begins.
+          </Text>
+          {streakSettings && (
+            <Text style={styles.streakSummary}>
+              Current streak: {streakSettings.streak_count} days · This week:{' '}
+              {streakSettings.workouts_this_week}/{streakSettings.weekly_goal}
+            </Text>
+          )}
+
+          <View style={styles.goalModeRow}>
+            <Pressable
+              style={[styles.goalModeButton, goalMode === 'scheduled_days' && styles.goalModeSelected]}
+              onPress={() => changeGoalMode('scheduled_days')}
+              disabled={loadingStreak || savingStreak}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: goalMode === 'scheduled_days' }}
+            >
+              <Text
+                style={[
+                  styles.goalModeText,
+                  goalMode === 'scheduled_days' && styles.goalModeTextSelected,
+                ]}
+              >
+                Choose days
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.goalModeButton, goalMode === 'weekly_target' && styles.goalModeSelected]}
+              onPress={() => changeGoalMode('weekly_target')}
+              disabled={loadingStreak || savingStreak}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: goalMode === 'weekly_target' }}
+            >
+              <Text
+                style={[
+                  styles.goalModeText,
+                  goalMode === 'weekly_target' && styles.goalModeTextSelected,
+                ]}
+              >
+                Weekly target
+              </Text>
+            </Pressable>
+          </View>
+
+          {goalMode === 'scheduled_days' ? (
+            <>
+              <Text style={styles.description}>
+                Pick your usual days. Workouts on other days still count toward the goal.
+              </Text>
+              <View style={styles.weekDaysRow}>
+                {WEEK_DAYS.map((day) => {
+                  const selected = selectedDays.includes(day.value);
+                  return (
+                    <Pressable
+                      key={day.value}
+                      style={[styles.dayButton, selected && styles.dayButtonSelected]}
+                      onPress={() => toggleDay(day.value)}
+                      disabled={loadingStreak || savingStreak}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                      accessibilityLabel={day.label}
+                    >
+                      <Text style={[styles.dayButtonText, selected && styles.dayButtonTextSelected]}>
+                        {day.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.description}>
+                Weekly goal: {selectedDays.length} {selectedDays.length === 1 ? 'workout' : 'workouts'}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.description}>How many times per week?</Text>
+              <View style={styles.weeklyGoalRow}>
+                {[1, 2, 3, 4, 5, 6, 7].map((count) => (
+                  <Pressable
+                    key={count}
+                    style={[styles.goalCountButton, weeklyGoal === count && styles.dayButtonSelected]}
+                    onPress={() => {
+                      setWeeklyGoal(count);
+                      setStreakError(null);
+                      setStreakMessage(null);
+                    }}
+                    disabled={loadingStreak || savingStreak}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: weeklyGoal === count }}
+                    accessibilityLabel={`${count} ${count === 1 ? 'workout' : 'workouts'} per week`}
+                  >
+                    <Text
+                      style={[
+                        styles.dayButtonText,
+                        weeklyGoal === count && styles.dayButtonTextSelected,
+                      ]}
+                    >
+                      {count}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
+
+          <Pressable
+            style={[styles.saveGoalButton, (loadingStreak || savingStreak) && styles.disabled]}
+            onPress={saveGoal}
+            disabled={loadingStreak || savingStreak}
+            accessibilityRole="button"
+          >
+            {savingStreak ? (
+              <ActivityIndicator color={theme.primaryText} />
+            ) : (
+              <Text style={styles.saveGoalText}>Save weekly goal</Text>
+            )}
+          </Pressable>
+          {streakError && <Text style={styles.error}>{streakError}</Text>}
+          {streakMessage && <Text style={styles.success}>{streakMessage}</Text>}
         </View>
 
         <View style={styles.card}>
@@ -188,6 +394,13 @@ export default function ProfileScreen() {
                 <Text style={styles.friendEmail}>{friend.email}</Text>
                 <Text style={styles.description}>Code: {friend.friend_code}</Text>
               </View>
+              <View style={styles.friendStreak}>
+                <Text style={styles.friendStreakText}>
+                  {friend.streak_count}
+                  {friend.streak_count >= 5 ? ' 🔥' : ''}
+                </Text>
+                <Text style={styles.friendStreakLabel}>day streak</Text>
+              </View>
             </View>
           ))}
           {friendError && <Text style={styles.error}>{friendError}</Text>}
@@ -264,6 +477,55 @@ const baseStyles = StyleSheet.create({
   error: { color: '#c00' },
   success: { color: '#16803c', fontSize: 14 },
   sectionTitle: { fontSize: 19, fontWeight: '700' },
+  streakSummary: { fontSize: 14, fontWeight: '600' },
+  goalModeRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  goalModeButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 9,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#bbb',
+    backgroundColor: '#fff',
+  },
+  goalModeSelected: { backgroundColor: '#111', borderColor: '#111' },
+  goalModeText: { color: '#333', fontSize: 13, fontWeight: '600' },
+  goalModeTextSelected: { color: '#fff' },
+  weekDaysRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
+  dayButton: {
+    flex: 1,
+    minWidth: 0,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#bbb',
+    backgroundColor: '#fff',
+  },
+  dayButtonSelected: { backgroundColor: '#111', borderColor: '#111' },
+  dayButtonText: { color: '#333', fontSize: 12, fontWeight: '600' },
+  dayButtonTextSelected: { color: '#fff' },
+  weeklyGoalRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
+  goalCountButton: {
+    flex: 1,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#bbb',
+    backgroundColor: '#fff',
+  },
+  saveGoalButton: {
+    backgroundColor: '#111',
+    minHeight: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  saveGoalText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   friendCode: { fontSize: 22, fontWeight: '700', letterSpacing: 2 },
   addFriendRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   friendCodeInput: {
@@ -308,6 +570,9 @@ const baseStyles = StyleSheet.create({
   },
   friendInfo: { flex: 1, gap: 3 },
   friendEmail: { fontSize: 14, fontWeight: '600' },
+  friendStreak: { alignItems: 'center', minWidth: 74 },
+  friendStreakText: { fontSize: 16, fontWeight: '700' },
+  friendStreakLabel: { color: '#666', fontSize: 11 },
   requestActions: { flexDirection: 'row', gap: 6 },
   refreshButton: { alignSelf: 'flex-start', paddingVertical: 4 },
   refreshText: { color: '#0A84FF', fontSize: 14, fontWeight: '600' },
