@@ -136,6 +136,7 @@ export default function SessionScreen() {
   const [finishing, setFinishing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmingFinish, setConfirmingFinish] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [swappingExercise, setSwappingExercise] = useState<ExerciseState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -385,6 +386,19 @@ export default function SessionScreen() {
     finish();
   }
 
+  function requestCancel() {
+    const hasLoggedSets = exercises.some((state) =>
+      state.rows.some((row) => row.loggedId !== null)
+    );
+
+    if (hasLoggedSets) {
+      setConfirmingCancel(true);
+      return;
+    }
+
+    cancel();
+  }
+
   async function finish() {
     setFinishing(true);
     setError(null);
@@ -578,6 +592,30 @@ export default function SessionScreen() {
                   )}
                 </Pressable>
               </View>
+            ) : confirmingCancel ? (
+              <View style={styles.finishWarning}>
+                <Text style={styles.finishWarningText}>
+                  You have already logged sets in this workout. Are you sure you want to cancel?
+                </Text>
+                <Pressable
+                  style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
+                  onPress={() => setConfirmingCancel(false)}
+                  disabled={finishing || cancelling}
+                >
+                  <Text style={styles.cancelButtonText}>Keep working out</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
+                  onPress={cancel}
+                  disabled={finishing || cancelling}
+                >
+                  {cancelling ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Cancel anyway</Text>
+                  )}
+                </Pressable>
+              </View>
             ) : (
               <>
                 <Pressable
@@ -593,7 +631,7 @@ export default function SessionScreen() {
                 </Pressable>
                 <Pressable
                   style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
-                  onPress={cancel}
+                  onPress={requestCancel}
                   disabled={finishing || cancelling}
                 >
                   {cancelling ? (
