@@ -21,8 +21,9 @@ import {
   updateWorkoutExercise,
   updateWorkoutExerciseRepRanges,
 } from '@/services/workoutExerciseService';
-import { deleteWorkout, getWorkout } from '@/services/workoutService';
+import { deleteWorkout, getWorkout, updateWorkout } from '@/services/workoutService';
 import { parseRepRange } from '@/types/repRange';
+import { formatRestDuration, parseRestDuration } from '@/types/restTimer';
 import type { Exercise, WorkoutExerciseWithExercise } from '@/types';
 import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
@@ -52,6 +53,10 @@ export default function EditWorkoutScreen() {
   const [draft, setDraft] = useState<Draft>({ sets: '', min: '', max: '' });
   const [savingEdit, setSavingEdit] = useState(false);
   const [updatingRepRanges, setUpdatingRepRanges] = useState(false);
+  const [restTimerEnabled, setRestTimerEnabled] = useState(false);
+  const [restTimerInput, setRestTimerInput] = useState('01:00');
+  const [savingRestTimer, setSavingRestTimer] = useState(false);
+  const [restTimerSaveMessage, setRestTimerSaveMessage] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -69,6 +74,8 @@ export default function EditWorkoutScreen() {
       .then(([workout, exercises]) => {
         if (!active) return;
         setName(workout.name);
+        setRestTimerEnabled(workout.rest_timer_enabled ?? false);
+        setRestTimerInput(formatRestDuration(workout.rest_timer_seconds ?? 60));
         setItems(exercises);
         nextPosition.current = exercises.reduce((max, i) => Math.max(max, i.position), -1) + 1;
       })
@@ -165,6 +172,30 @@ export default function EditWorkoutScreen() {
     }
   }
 
+  async function saveRestTimer() {
+    const restTimerSeconds = restTimerEnabled ? parseRestDuration(restTimerInput) : null;
+    if (restTimerEnabled && restTimerSeconds === null) {
+      setRestTimerSaveMessage(false);
+      setError('Enter a rest time from 00:01 to 99:59 in MM:SS format.');
+      return;
+    }
+
+    setSavingRestTimer(true);
+    setError(null);
+    setRestTimerSaveMessage(false);
+    try {
+      await updateWorkout(id, {
+        rest_timer_enabled: restTimerEnabled,
+        ...(restTimerSeconds !== null ? { rest_timer_seconds: restTimerSeconds } : {}),
+      });
+      setRestTimerSaveMessage(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the rest timer.');
+    } finally {
+      setSavingRestTimer(false);
+    }
+  }
+
   async function removeItem(itemId: string) {
     setError(null);
     try {
@@ -228,6 +259,62 @@ export default function EditWorkoutScreen() {
               thumbColor={repRangesEnabled ? '#FFFFFF' : '#F4F4F4'}
               accessibilityLabel="Rep ranges for all exercises"
             />
+          </View>
+
+          <View style={styles.restTimerCard}>
+            <View style={styles.restTimerToggle}>
+              <View style={styles.repRangeCopy}>
+                <Text style={styles.repRangeTitle}>Rest timer</Text>
+                <Text style={styles.repRangeDescription}>
+                  Start a countdown after checking off each set.
+                </Text>
+              </View>
+              <Switch
+                value={restTimerEnabled}
+                onValueChange={(enabled) => {
+                  setRestTimerEnabled(enabled);
+                  setRestTimerSaveMessage(false);
+                }}
+                disabled={savingRestTimer}
+                trackColor={{ false: theme.border, true: theme.accent }}
+                thumbColor={restTimerEnabled ? '#FFFFFF' : '#F4F4F4'}
+                accessibilityLabel="Rest timer"
+                accessibilityRole="switch"
+                accessibilityState={{ checked: restTimerEnabled }}
+              />
+            </View>
+            {restTimerEnabled && (
+              <View style={styles.restDurationRow}>
+                <Text style={styles.fieldLabel}>Duration (MM:SS)</Text>
+                <TextInput
+                  style={styles.restDurationInput}
+                  value={restTimerInput}
+                  onChangeText={(value) => {
+                    setRestTimerInput(value);
+                    setRestTimerSaveMessage(false);
+                  }}
+                  placeholder="01:30"
+                  keyboardType="numbers-and-punctuation"
+                  autoCapitalize="none"
+                  editable={!savingRestTimer}
+                  accessibilityLabel="Rest duration in minutes and seconds"
+                />
+              </View>
+            )}
+            <Pressable
+              style={[styles.saveRestTimerButton, savingRestTimer && styles.disabled]}
+              onPress={saveRestTimer}
+              disabled={savingRestTimer}
+            >
+              {savingRestTimer ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.saveText}>Save rest timer</Text>
+              )}
+            </Pressable>
+            {restTimerSaveMessage && (
+              <Text style={styles.restTimerSaved}>Rest timer saved.</Text>
+            )}
           </View>
 
           <Text style={styles.label}>Exercises</Text>
@@ -401,6 +488,30 @@ const baseStyles = StyleSheet.create({
   repRangeCopy: { flex: 1, gap: 4 },
   repRangeTitle: { fontSize: 15, fontWeight: '600' },
   repRangeDescription: { fontSize: 13, color: '#666' },
+  restTimerCard: { padding: 14, borderRadius: 10, backgroundColor: '#f3f3f3', gap: 10 },
+  restTimerToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  restDurationRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  restDurationInput: {
+    width: 100,
+    borderWidth: 1,
+    borderColor: '#bbb',
+    borderRadius: 8,
+    padding: 8,
+    textAlign: 'center',
+    backgroundColor: '#fff',
+  },
+  saveRestTimerButton: {
+    backgroundColor: '#111',
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  restTimerSaved: { color: '#16803c', fontSize: 13 },
   label: { fontSize: 14, fontWeight: '600', color: '#444' },
   empty: { color: '#888' },
   error: { color: '#444' },

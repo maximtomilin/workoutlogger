@@ -24,6 +24,7 @@ import {
   stageSessionExerciseSwap,
 } from '@/services/workoutExerciseService';
 import { getWorkout } from '@/services/workoutService';
+import { formatRestDuration } from '@/types/restTimer';
 import {
   cancelActiveSession,
   completeSession,
@@ -42,6 +43,8 @@ type SetRow = {
   loggedId: string | null; // set once saved to the database
   saved: SavedValues | null; // what is currently stored, used to detect edits
 };
+
+type RestTimer = { endsAt: number; setNumber: number };
 
 type ExerciseState = {
   item: WorkoutExerciseWithExercise;
@@ -136,6 +139,17 @@ export default function SessionScreen() {
   const [focused, setFocused] = useState<string | null>(null);
   const [swappingExercise, setSwappingExercise] = useState<ExerciseState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [restTimerEnabled, setRestTimerEnabled] = useState(false);
+  const [restTimerSeconds, setRestTimerSeconds] = useState(60);
+  const [restTimers, setRestTimers] = useState<Record<string, RestTimer>>({});
+  const [timerNow, setTimerNow] = useState(Date.now());
+  const hasRunningTimer = Object.values(restTimers).some((timer) => timer.endsAt > timerNow);
+
+  useEffect(() => {
+    if (!hasRunningTimer) return;
+    const interval = setInterval(() => setTimerNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [hasRunningTimer]);
 
   useEffect(() => {
     let active = true;
@@ -192,6 +206,8 @@ export default function SessionScreen() {
 
         if (!active) return;
         setWorkoutName(session.workout_name || workout.name);
+        setRestTimerEnabled(workout.rest_timer_enabled === true);
+        setRestTimerSeconds(workout.rest_timer_seconds ?? 60);
         setExercises(states);
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : 'Failed to load workout.');
@@ -265,12 +281,23 @@ export default function SessionScreen() {
 
   // Tapping the checkmark saves the set. Empty fields reuse last session's values.
   // Tapping it again undoes the set.
-  async function toggleSet(exerciseId: string, row: SetRow, prev: LoggedSet | undefined) {
+  async function toggleSet(
+    exerciseId: string,
+    exerciseKey: string,
+    row: SetRow,
+    prev: LoggedSet | undefined
+  ) {
     setError(null);
     try {
       if (row.loggedId) {
         await deleteSet(row.loggedId);
         patchRow(exerciseId, row.key, { loggedId: null, saved: null });
+        setRestTimers((current) => {
+          if (current[exerciseKey]?.setNumber !== row.setNumber) return current;
+          const next = { ...current };
+          delete next[exerciseKey];
+          return next;
+        });
         return;
       }
 
@@ -298,6 +325,15 @@ export default function SessionScreen() {
         weight: String(weight),
         saved: { reps: String(reps), weight: String(weight) },
       });
+      if (restTimerEnabled) {
+        setRestTimers((current) => ({
+          ...current,
+          [exerciseKey]: {
+            endsAt: Date.now() + restTimerSeconds * 1000,
+            setNumber: row.setNumber,
+          },
+        }));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save set.');
     }
@@ -395,9 +431,33 @@ export default function SessionScreen() {
               const { item, rows, last, originalExercise } = state;
               const hasLoggedSets = rows.some((row) => row.loggedId !== null);
               const isOriginal = item.exercise_id === originalExercise.id;
+              const restTimer = restTimers[item.id];
+              const restRemaining =
+                restTimer === undefined
+                  ? null
+                  : Math.max(0, Math.ceil((restTimer.endsAt - timerNow) / 1000));
               return (
                 <View key={item.id} style={styles.card}>
-                  <Text style={styles.exerciseName}>{item.exercise.name}</Text>
+                  <View style={styles.exerciseHeading}>
+                    <Text style={styles.exerciseName}>{item.exercise.name}</Text>
+                    {restRemaining !== null && (
+                      <View
+                        style={[
+                          styles.restTimerBadge,
+                          restRemaining === 0 && styles.restTimerBadgeDone,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.restTimerText,
+                            restRemaining === 0 && styles.restTimerTextDone,
+                          ]}
+                        >
+                          {`Rest ${formatRestDuration(restRemaining)}`}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={styles.exerciseMuscle}>{item.exercise.muscle_target}</Text>
                   <Pressable
                     onPress={() => {
@@ -469,7 +529,7 @@ export default function SessionScreen() {
                         <View style={[styles.colAction, styles.actions]}>
                           <Pressable
                             style={[styles.check, done && styles.checkDone]}
-                            onPress={() => toggleSet(item.exercise_id, row, prev)}
+                            onPress={() => toggleSet(item.exercise_id, item.id, row, prev)}
                           >
                             <Text style={done ? styles.checkTextDone : styles.checkText}>✓</Text>
                           </Pressable>
@@ -574,7 +634,27 @@ const baseStyles = StyleSheet.create({
   empty: { color: '#888', textAlign: 'center', marginTop: 20 },
   error: { color: '#444' },
   card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3', gap: 8 },
-  exerciseName: { fontSize: 18, fontWeight: '700' },
+  exerciseHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  exerciseName: { flex: 1, fontSize: 18, fontWeight: '700' },
+  restTimerBadge: {
+    backgroundColor: '#111',
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+  },
+  restTimerBadgeDone: { backgroundColor: '#e3f5e6' },
+  restTimerText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  restTimerTextDone: { color: '#16803c' },
   exerciseMuscle: { color: '#666', marginBottom: 4 },
   swapText: { color: '#0a84ff', fontWeight: '600', paddingVertical: 4 },
   swapDisabled: { color: '#999' },

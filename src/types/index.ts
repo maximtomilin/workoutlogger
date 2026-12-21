@@ -22,8 +22,15 @@ export type Workout = {
   name: string;
   created_at: string;
   is_temporary?: boolean;
+  rest_timer_enabled?: boolean;
+  rest_timer_seconds?: number;
 };
-export type NewWorkout = { name: string; is_temporary?: boolean };
+export type NewWorkout = {
+  name: string;
+  is_temporary?: boolean;
+  rest_timer_enabled?: boolean;
+  rest_timer_seconds?: number;
+};
  
 export type WorkoutExercise = {
   id: string;

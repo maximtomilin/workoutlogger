@@ -4,6 +4,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -15,8 +16,9 @@ import { addExerciseToWorkout } from '@/services/workoutExerciseService';
 import { createWorkout, deleteWorkout } from '@/services/workoutService';
 import { deleteSession, startSession } from '@/services/workoutSessionService';
 import { parseRepRange } from '@/types/repRange';
+import { parseRestDuration } from '@/types/restTimer';
 import type { Exercise } from '@/types';
-import { useAppStyles } from '@/theme/useAppTheme';
+import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 type SelectedExercise = {
   exercise: Exercise;
@@ -26,6 +28,7 @@ type SelectedExercise = {
 };
 
 export default function NewWorkoutScreen() {
+  const theme = useAppTheme();
   const styles = useAppStyles(baseStyles);
   const router = useRouter();
   const [name, setName] = useState('');
@@ -33,6 +36,8 @@ export default function NewWorkoutScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [temporary, setTemporary] = useState(false);
+  const [restTimerEnabled, setRestTimerEnabled] = useState(false);
+  const [restTimerInput, setRestTimerInput] = useState('01:00');
   const [error, setError] = useState<string | null>(null);
 
   function addExercise(exercise: Exercise) {
@@ -73,13 +78,24 @@ export default function NewWorkoutScreen() {
       ranges.push({ repMin: range.repMin, repMax: range.repMax });
     }
 
+    const restTimerSeconds = restTimerEnabled ? parseRestDuration(restTimerInput) : null;
+    if (restTimerEnabled && restTimerSeconds === null) {
+      setError('Enter a rest time from 00:01 to 99:59 in MM:SS format.');
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
     let workoutId: string | null = null;
     let sessionId: string | null = null;
     try {
-      const workout = await createWorkout({ name: name.trim(), is_temporary: temporary });
+      const workout = await createWorkout({
+        name: name.trim(),
+        is_temporary: temporary,
+        rest_timer_enabled: restTimerEnabled,
+        ...(restTimerSeconds !== null ? { rest_timer_seconds: restTimerSeconds } : {}),
+      });
       workoutId = workout.id;
       for (let i = 0; i < selected.length; i++) {
         const sets = parseInt(selected[i].targetSets, 10);
@@ -193,6 +209,36 @@ export default function NewWorkoutScreen() {
           <Text style={styles.secondaryButtonText}>+ Add exercise</Text>
         </Pressable>
 
+        <View style={styles.restTimerOption}>
+          <View style={styles.restTimerInfo}>
+            <Text style={styles.label}>Rest timer</Text>
+            <Text style={styles.help}>Start a countdown after checking off each set.</Text>
+          </View>
+          <Switch
+            value={restTimerEnabled}
+            onValueChange={setRestTimerEnabled}
+            trackColor={{ false: theme.border, true: theme.accent }}
+            thumbColor={restTimerEnabled ? '#FFFFFF' : '#F4F4F4'}
+            accessibilityLabel="Rest timer"
+            accessibilityRole="switch"
+            accessibilityState={{ checked: restTimerEnabled }}
+          />
+        </View>
+        {restTimerEnabled && (
+          <>
+            <Text style={styles.label}>Rest duration (MM:SS)</Text>
+            <TextInput
+              style={styles.input}
+              value={restTimerInput}
+              onChangeText={setRestTimerInput}
+              placeholder="01:30"
+              keyboardType="numbers-and-punctuation"
+              autoCapitalize="none"
+              accessibilityLabel="Rest duration in minutes and seconds"
+            />
+          </>
+        )}
+
         <Pressable
           style={styles.temporaryOption}
           onPress={() => setTemporary((current) => !current)}
@@ -286,5 +332,13 @@ const baseStyles = StyleSheet.create({
   temporaryOption: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 },
   temporaryMark: { fontSize: 20, color: '#111' },
   temporaryInfo: { flex: 1, gap: 4 },
+  restTimerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 8,
+  },
+  restTimerInfo: { flex: 1, gap: 4 },
   disabled: { opacity: 0.5 },
 });
