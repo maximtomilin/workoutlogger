@@ -13,12 +13,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import EditExerciseModal from '@/components/EditExerciseModal';
 import { getExercises } from '@/services/exerciseService';
 import type { Exercise } from '@/types';
+import { useSyncStatus } from '@/offline/syncStatus';
 import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 export default function ExercisesScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const styles = useAppStyles(baseStyles);
+  const dataVersion = useSyncStatus((state) => state.dataVersion);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export default function ExercisesScreen() {
       return () => {
         active = false;
       };
-    }, [])
+    }, [dataVersion])
   );
 
   function handleSaved(updated: Exercise) {

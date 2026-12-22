@@ -13,6 +13,7 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 - Review completed workouts, including duration and training volume.
 - Export workout history as a text file.
 - Share a personal friend code, send and respond to friend requests, and view accepted friends.
+- On Android, log complete workouts without a connection. They sync to Supabase later.
 - Set a weekly workout goal, track your streak, and compare streaks with friends.
 
 ## Requirements
@@ -52,12 +53,30 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 
    Press `w` for the web app, or scan the QR code with Expo Go.
 
+## Android app and offline support
+
+iOS users install the web app (PWA), which needs a connection. The Android app is built from the same screens, but keeps workouts in a database on the phone:
+
+- Files ending in `.android.ts` replace the file of the same name in the Android build. The web build never includes them.
+- `src/offline/` holds the phone database and the sync. Each workout is sent as a whole to the `sync_workout_session` database function, which is safe to call twice.
+- Creating or editing saved workouts and exercises, friends and settings still need a connection on Android.
+
+To build an APK you can install directly, create the two `EXPO_PUBLIC_` variables from your `.env` in the `preview` environment of your Expo project (never the database password), then run:
+
+```sh
+npx eas-cli build --platform android --profile preview
+```
+
+Apply all migrations before using the Android app. Without `sync_workout_session`, workouts stay on the phone.
+
 ## Available commands
 
 | Command | Description |
 | --- | --- |
 | `npm start` | Start the Expo development server |
 | `npm run web` | Start the web app |
+| `npm test` | Run the offline and sync tests (Node.js 22.13 or newer; no database needed) |
+| `npm run typecheck` | Check the TypeScript types |
 | `npm run tunnel` | Start Expo with a tunnel connection |
 | `npm run cypress:open` | Open the Cypress test runner |
 | `npm run cypress:run` | Run Cypress tests |
@@ -72,6 +91,7 @@ app/
   workout/      Create and edit workout plans
 src/
   components/   Shared UI components
-  services/     Supabase data access and workout exports
+  offline/      Phone database and sync for the Android app
+  services/     Data access and workout exports
   types/        Application data types
 ```

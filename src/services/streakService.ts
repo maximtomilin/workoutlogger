@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { withCache } from '../offline/account';
 
 export type StreakGoalMode = 'scheduled_days' | 'weekly_target';
 
@@ -15,7 +16,11 @@ function localTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
 
-export async function getMyStreak(): Promise<StreakSummary> {
+export function getMyStreak(): Promise<StreakSummary> {
+  return withCache('streak', loadMyStreak);
+}
+
+async function loadMyStreak(): Promise<StreakSummary> {
   const { data, error } = await supabase.rpc('get_my_streak', {
     p_timezone: localTimezone(),
   });

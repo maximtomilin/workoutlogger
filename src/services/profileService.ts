@@ -1,8 +1,13 @@
 import { supabase } from '../lib/supabase';
+import { withCache } from '../offline/account';
 
 const MAX_DISPLAY_NAME_LENGTH = 32;
 
-export async function getMyDisplayName(): Promise<string | null> {
+export function getMyDisplayName(): Promise<string | null> {
+  return withCache('display-name', loadMyDisplayName);
+}
+
+async function loadMyDisplayName(): Promise<string | null> {
   const { data, error } = await supabase.rpc('get_my_display_name');
   if (error) throw new Error(error.message);
   if (data !== null && typeof data !== 'string') {

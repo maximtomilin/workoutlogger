@@ -4,6 +4,7 @@
     "slug": "workout-logger",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "scheme": "workoutlogger",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -11,9 +12,10 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.maximtomilin.workoutlogger",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#000000"
       }
     },
     "web": {

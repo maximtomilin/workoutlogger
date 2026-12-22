@@ -5,6 +5,8 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "tunnel": "expo start --tunnel",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
@@ -19,13 +21,16 @@
     "expo": "^58.0.23",
     "expo-asset": "~58.0.18",
     "expo-constants": "~58.0.13",
+    "expo-crypto": "~58.0.7",
     "expo-font": "~58.0.10",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.14",
     "expo-navigation-bar": "~58.0.4",
+    "expo-network": "~58.0.4",
     "expo-print": "~58.0.8",
     "expo-router": "~58.0.26",
     "expo-sharing": "~58.0.22",
+    "expo-sqlite": "~58.0.15",
     "expo-status-bar": "~58.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -38,13 +43,15 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@electric-sql/pglite": "^0.6.4",
     "@storybook/react": "^10.5.10",
     "@storybook/react-vite": "^10.5.10",
     "@types/react": "~19.3.0",
     "cypress": "^13.17.0",
     "storybook": "^10.5.10",
     "typescript": "~6.0.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vitest": "^2.1.9"
   },
   "private": true
 }

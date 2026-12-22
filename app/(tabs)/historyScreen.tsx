@@ -5,11 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { exportText } from '@/services/exportActions';
 import { getWorkoutExports, type WorkoutExport } from '@/services/exportService';
 import { deleteSession } from '@/services/workoutSessionService';
+import { useSyncStatus } from '@/offline/syncStatus';
 import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
 export default function HistoryScreen() {
   const theme = useAppTheme();
   const styles = useAppStyles(baseStyles);
+  const dataVersion = useSyncStatus((state) => state.dataVersion);
   const [sessions, setSessions] = useState<WorkoutExport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +38,7 @@ export default function HistoryScreen() {
       return () => {
         active = false;
       };
-    }, [])
+    }, [dataVersion])
   );
 
   function toggle(id: string) {
@@ -109,6 +111,7 @@ export default function HistoryScreen() {
                     {item.durationMin} min · {setCount} {setCount === 1 ? 'set' : 'sets'} ·{' '}
                     {item.totalVolume} kg
                   </Text>
+                  {item.notSynced && <Text style={styles.notSynced}>Not synced yet</Text>}
                 </Pressable>
 
                 {expanded && (
@@ -196,6 +199,7 @@ const baseStyles = StyleSheet.create({
   chevron: { color: '#888', fontSize: 12 },
   cardDate: { color: '#444', marginTop: 4 },
   cardStats: { color: '#666', marginTop: 2 },
+  notSynced: { color: '#666', marginTop: 6, fontSize: 12, fontWeight: '600' },
   details: { marginTop: 14, gap: 12, borderTopWidth: 1, borderTopColor: '#ddd', paddingTop: 14 },
   exercise: { gap: 2 },
   exerciseName: { fontWeight: '600', marginBottom: 2 },

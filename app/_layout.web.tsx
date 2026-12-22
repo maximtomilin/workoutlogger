@@ -21,7 +21,7 @@ export default function RootLayout() {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content={darkMode ? '#0D0D0D' : '#FFFFFF'} />
         <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/icon-192.png" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </Head>
       <SafeAreaProvider>
         <AuthNavigator />

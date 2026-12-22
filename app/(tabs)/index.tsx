@@ -9,6 +9,7 @@ import {
 import { getActiveSession, startSession } from '@/services/workoutSessionService';
 import { getMyStreak } from '@/services/streakService';
 import { getMyDisplayName } from '@/services/profileService';
+import { useSyncStatus } from '@/offline/syncStatus';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
 
@@ -17,6 +18,7 @@ export default function HomeScreen() {
   const user = useAuthStore((state) => state.user);
   const theme = useAppTheme();
   const styles = useAppStyles(baseStyles);
+  const { dataVersion, unsyncedWorkouts, syncError } = useSyncStatus();
   const [workouts, setWorkouts] = useState<WorkoutWithLastCompleted[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export default function HomeScreen() {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
 
-  // Reload every time the screen comes into focus (e.g. after saving a workout)
+  // Reload every time the screen comes into focus (e.g. after saving a workout) or a sync finishes
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -68,7 +70,7 @@ export default function HomeScreen() {
       return () => {
         active = false;
       };
-    }, [])
+    }, [dataVersion])
   );
 
   // Resume an unfinished session for this workout, otherwise start a new one
@@ -101,6 +103,14 @@ export default function HomeScreen() {
         <Text style={styles.primaryButtonText}>+ New workout</Text>
       </Pressable>
 
+      {unsyncedWorkouts > 0 && (
+        <Text style={styles.syncNote}>
+          {unsyncedWorkouts === 1 ? '1 workout' : `${unsyncedWorkouts} workouts`} not synced yet.{' '}
+          {syncError
+            ? `Saved on this phone, but the upload failed: ${syncError}`
+            : 'Saved on this phone and uploaded when you have a connection.'}
+        </Text>
+      )}
       {beginError && <Text style={styles.error}>{beginError}</Text>}
       {streakError && <Text style={styles.error}>Could not load streak: {streakError}</Text>}
       {displayNameError && (
@@ -196,6 +206,7 @@ const baseStyles = StyleSheet.create({
   streakList: { paddingBottom: 92 },
   empty: { textAlign: 'center', color: '#888', marginTop: 40 },
   error: { color: '#444', marginBottom: 12 },
+  syncNote: { color: '#666', fontSize: 13, lineHeight: 18, marginBottom: 12 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
