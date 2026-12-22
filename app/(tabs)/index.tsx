@@ -1,42 +1,53 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
+import IconButton from '@/components/IconButton';
+import { StyledButton } from '@/components/StyledButton';
+import WeekStrip, { startOfWeek } from '@/components/WeekStrip';
 import {
   getWorkoutsWithLastCompleted,
   type WorkoutWithLastCompleted,
 } from '@/services/workoutService';
-import { getActiveSession, startSession } from '@/services/workoutSessionService';
-import { getMyStreak } from '@/services/streakService';
-import { getMyDisplayName } from '@/services/profileService';
+import {
+  getActiveSession,
+  getSessionsCompletedSince,
+  startSession,
+} from '@/services/workoutSessionService';
+import { getMyStreak, type StreakSummary } from '@/services/streakService';
+import type { WorkoutSession } from '@/types';
 import { useSyncStatus } from '@/offline/syncStatus';
-import { useAuthStore } from '@/state/useAuthStore';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { getWorkoutColor } from '@/theme/workoutColors';
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 export default function HomeScreen() {
   const router = useRouter();
-  const user = useAuthStore((state) => state.user);
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
+  const tabBarSpace = useTabBarSpace();
   const { dataVersion, unsyncedWorkouts, syncError } = useSyncStatus();
   const [workouts, setWorkouts] = useState<WorkoutWithLastCompleted[]>([]);
+  const [thisWeek, setThisWeek] = useState<WorkoutSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [beginError, setBeginError] = useState<string | null>(null);
-  const [streak, setStreak] = useState<number | null>(null);
+  const [streak, setStreak] = useState<StreakSummary | null>(null);
   const [streakError, setStreakError] = useState<string | null>(null);
-  const [displayName, setDisplayName] = useState<string | null>(null);
-  const [displayNameError, setDisplayNameError] = useState<string | null>(null);
 
   // Reload every time the screen comes into focus (e.g. after saving a workout) or a sync finishes
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getWorkoutsWithLastCompleted()
-        .then((data) => {
+      Promise.all([getWorkoutsWithLastCompleted(), getSessionsCompletedSince(startOfWeek())])
+        .then(([allWorkouts, sessions]) => {
           if (!active) return;
-          setWorkouts(data);
+          setWorkouts(allWorkouts);
+          setThisWeek(sessions);
           setError(null);
         })
         .catch((e: unknown) => {
@@ -48,23 +59,12 @@ export default function HomeScreen() {
       getMyStreak()
         .then((current) => {
           if (!active) return;
-          setStreak(current.streak_count);
+          setStreak(current);
           setStreakError(null);
         })
         .catch((e: unknown) => {
           if (active) {
             setStreakError(e instanceof Error ? e.message : 'Could not load your streak.');
-          }
-        });
-      getMyDisplayName()
-        .then((name) => {
-          if (!active) return;
-          setDisplayName(name);
-          setDisplayNameError(null);
-        })
-        .catch((e: unknown) => {
-          if (active) {
-            setDisplayNameError(e instanceof Error ? e.message : 'Could not load your screen name.');
           }
         });
       return () => {
@@ -88,24 +88,44 @@ export default function HomeScreen() {
     }
   }
 
-  return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.headerInfo}>
-          <Text style={styles.title}>Workouts</Text>
-          {(displayName || user?.email) && (
-            <Text style={styles.email}>{displayName ?? user?.email}</Text>
-          )}
-        </View>
+  const doneThisWeek = thisWeek.map((session) => {
+    const workout = workouts.find((w) => w.id === session.workout_id);
+    return {
+      completedAt: session.completed_at!,
+      color: getWorkoutColor(workout?.color, session.workout_id ?? session.workout_name ?? '').fill,
+    };
+  });
+  // The saved streak can be older than the workouts on this phone
+  const daysThisWeek = Math.max(
+    streak?.workouts_this_week ?? 0,
+    new Set(doneThisWeek.map((w) => new Date(w.completedAt).toDateString())).size
+  );
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>Workouts</Text>
+        <StyledButton label="New workout" onPress={() => router.push('/workout')} />
       </View>
 
-      <Pressable style={styles.primaryButton} onPress={() => router.push('/workout')}>
-        <Text style={styles.primaryButtonText}>+ New workout</Text>
-      </Pressable>
+      {streak && (
+        <View style={styles.card}>
+          <View style={styles.streakRow}>
+            <Text style={styles.heading}>{streak.streak_count} day streak</Text>
+            <Text style={styles.note}>
+              {daysThisWeek} of {streak.weekly_goal} this week
+            </Text>
+          </View>
+          <WeekStrip
+            workouts={doneThisWeek}
+            scheduledDays={streak.goal_mode === 'scheduled_days' ? streak.days_of_week : []}
+          />
+        </View>
+      )}
 
       {unsyncedWorkouts > 0 && (
-        <Text style={styles.syncNote}>
-          {unsyncedWorkouts === 1 ? '1 workout' : `${unsyncedWorkouts} workouts`} not synced yet.{' '}
+        <Text style={styles.note}>
+          {plural(unsyncedWorkouts, 'workout')} not synced yet.{' '}
           {syncError
             ? `Saved on this phone, but the upload failed: ${syncError}`
             : 'Saved on this phone and uploaded when you have a connection.'}
@@ -113,135 +133,100 @@ export default function HomeScreen() {
       )}
       {beginError && <Text style={styles.error}>{beginError}</Text>}
       {streakError && <Text style={styles.error}>Could not load streak: {streakError}</Text>}
-      {displayNameError && (
-        <Text style={styles.error}>Could not load screen name: {displayNameError}</Text>
-      )}
+      {error && <Text style={styles.error}>{error}</Text>}
+    </View>
+  );
 
-      {loading ? (
-        <ActivityIndicator style={styles.center} color={theme.accent} />
-      ) : error ? (
-        <Text style={styles.error}>{error}</Text>
-      ) : (
-        <FlatList
-          data={workouts}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={[styles.list, streak !== null && styles.streakList]}
-          ListEmptyComponent={
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <FlatList
+        data={workouts}
+        keyExtractor={(item) => item.id}
+        extraData={startingId}
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator style={styles.spinner} color={theme.text} />
+          ) : error ? undefined : (
             <Text style={styles.empty}>No workouts yet. Create your first one!</Text>
-          }
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <View style={styles.cardInfo}>
-                <Text style={styles.cardTitle}>
-                  {item.name}
-                  {item.is_temporary ? ' · Temporary' : ''}
-                </Text>
-                <Text style={styles.cardSub}>
-                  {item.is_temporary && item.has_active_session
+          )
+        }
+        renderItem={({ item }) => (
+          <View style={[styles.workout, { backgroundColor: getWorkoutColor(item.color, item.id).fill }]}>
+            <View style={styles.workoutTop}>
+              <View style={styles.fill}>
+                <Text style={styles.workoutName}>{item.name}</Text>
+                <Text style={styles.workoutNote}>
+                  {item.is_temporary
                     ? 'Temporary workout in progress'
                     : item.last_completed
-                    ? `Last done ${new Date(item.last_completed).toLocaleDateString()}`
-                    : 'Never done'}
+                      ? `Last done ${new Date(item.last_completed).toLocaleDateString(undefined, {
+                          day: 'numeric',
+                          month: 'short',
+                        })}`
+                      : 'Never done'}
                 </Text>
               </View>
               {!item.is_temporary && (
-                <Pressable
-                  onPress={() =>
-                    router.push({ pathname: '/workout/[id]', params: { id: item.id } })
-                  }
-                  hitSlop={8}
-                >
-                  <Text style={styles.editText}>Edit</Text>
-                </Pressable>
+                <IconButton
+                  icon="edit"
+                  label={`Edit ${item.name}`}
+                  color="#FFFFFF"
+                  style={styles.editButton}
+                  onPress={() => router.push({ pathname: '/workout/[id]', params: { id: item.id } })}
+                />
               )}
-              <Pressable
-                style={[styles.beginButton, startingId === item.id && styles.disabled]}
-                onPress={() => begin(item.id, item.name)}
-                disabled={startingId !== null}
-              >
-                {startingId === item.id ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.beginButtonText}>
-                    {item.has_active_session ? 'Continue' : 'Begin'}
-                  </Text>
-                )}
-              </Pressable>
             </View>
-          )}
-        />
-      )}
-      {streak !== null && (
-        <View
-          pointerEvents="none"
-          style={[styles.streakBadge, streak >= 5 && styles.streakBadgeOnFire]}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`Current workout streak: ${streak} days`}
-        >
-          {streak >= 5 && <Text style={styles.streakFlame}>🔥</Text>}
-          <Text style={styles.streakCount}>{streak}</Text>
-        </View>
-      )}
+            <View style={styles.workoutBottom}>
+              <Text style={[styles.workoutNote, styles.fill]}>
+                {plural(item.exercise_count, 'exercise')}, {plural(item.set_count, 'set')}
+              </Text>
+              <StyledButton
+                label={item.has_active_session ? 'Continue' : 'Begin'}
+                variant="onColor"
+                style={styles.beginButton}
+                onPress={() => begin(item.id, item.name)}
+                isLoading={startingId === item.id}
+                disabled={startingId !== null}
+              />
+            </View>
+          </View>
+        )}
+      />
     </SafeAreaView>
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#fff', width: '100%', maxWidth: 520, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  headerInfo: { flex: 1 },
-  title: { fontSize: 28, fontWeight: '700', marginBottom: 16 },
-  email: { color: '#666', marginTop: -12 },
-  primaryButton: {
-    backgroundColor: '#111',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  center: { marginTop: 40 },
-  list: { gap: 12 },
-  streakList: { paddingBottom: 92 },
-  empty: { textAlign: 'center', color: '#888', marginTop: 40 },
-  error: { color: '#444', marginBottom: 12 },
-  syncNote: { color: '#666', fontSize: 13, lineHeight: 18, marginBottom: 12 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: '#f3f3f3',
-    gap: 12,
-  },
-  cardInfo: { flex: 1 },
-  cardTitle: { fontSize: 18, fontWeight: '600' },
-  cardSub: { color: '#666', marginTop: 4 },
-  beginButton: {
-    backgroundColor: '#111',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    minWidth: 80,
-    alignItems: 'center',
-  },
-  beginButtonText: { color: '#fff', fontWeight: '600' },
-  editText: { color: '#0a84ff', fontWeight: '600' },
-  streakBadge: {
-    position: 'absolute',
-    right: 20,
-    bottom: 24,
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#333',
-    elevation: 4,
-  },
-  streakBadgeOnFire: { backgroundColor: '#f97316' },
-  streakFlame: { fontSize: 16, position: 'absolute', top: -5, right: -2 },
-  streakCount: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  disabled: { opacity: 0.5 },
-});
+const makeStyles = (theme: AppTheme) => {
+  const shared = sharedStyles(theme);
+  return {
+    ...shared,
+    card: { ...shared.card, gap: 16 },
+    header: { gap: 16 },
+    titleRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      paddingHorizontal: 4,
+    },
+    streakRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'baseline' as const,
+      justifyContent: 'space-between' as const,
+    },
+    workout: { padding: 20, borderRadius: 24, gap: 18 },
+    workoutTop: { flexDirection: 'row' as const },
+    workoutBottom: { flexDirection: 'row' as const, alignItems: 'flex-end' as const, gap: 16 },
+    workoutName: {
+      fontFamily: font.semibold,
+      fontSize: 26,
+      lineHeight: 34,
+      letterSpacing: -0.4,
+      color: '#FFFFFF',
+    },
+    workoutNote: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: '#FFFFFF' },
+    editButton: { marginTop: -6, marginRight: -10 },
+    beginButton: { minWidth: 104 },
+  };
+};

@@ -8,6 +8,8 @@ import type { NewWorkout, Workout } from './../types';
 export type WorkoutWithLastCompleted = Workout & {
   last_completed: string | null;
   has_active_session: boolean;
+  exercise_count: number;
+  set_count: number;
 };
 
 export async function getWorkouts(): Promise<Workout[]> {
@@ -16,12 +18,19 @@ export async function getWorkouts(): Promise<Workout[]> {
 
 export async function getWorkoutsWithLastCompleted(): Promise<WorkoutWithLastCompleted[]> {
   const store = await getStore();
-  const [workouts, sessions] = await Promise.all([store.getWorkouts(), store.getSessions()]);
+  const [workouts, sessions, sizes] = await Promise.all([
+    store.getWorkouts(),
+    store.getSessions(),
+    store.getWorkoutSizes(),
+  ]);
   return workouts
     .map((workout) => {
+      const size = sizes.find((s) => s.workout_id === workout.id);
       const own = sessions.filter((s) => s.workout_id === workout.id);
       return {
         ...workout,
+        exercise_count: size?.exercise_count ?? 0,
+        set_count: size?.set_count ?? 0,
         // Sessions are sorted newest first
         last_completed: own.find((s) => s.completed_at)?.completed_at ?? null,
         has_active_session: own.some((s) => !s.completed_at),

@@ -3,14 +3,17 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ExercisePicker from '@/components/ExercisePicker';
+import IconButton from '@/components/IconButton';
+import LineIcon from '@/components/LineIcon';
+import { StyledButton } from '@/components/StyledButton';
 import {
   deleteSet,
   getLastSetsForExercise,
@@ -30,8 +33,15 @@ import {
   completeSession,
   getSession,
 } from '@/services/workoutSessionService';
-import type { Exercise, LoggedSet, WorkoutExerciseWithExercise } from '@/types';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import {
+  DEFAULT_TARGET_SETS,
+  type Exercise,
+  type LoggedSet,
+  type WorkoutExerciseWithExercise,
+} from '@/types';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { getWorkoutColor, type WorkoutColor } from '@/theme/workoutColors';
 
 type SavedValues = { reps: string; weight: string };
 
@@ -66,6 +76,7 @@ function emptyRow(exerciseId: string, setNumber: number): SetRow {
 
 type SetInputProps = {
   value: string;
+  label: string; // read out by screen readers
   placeholder: string;
   keyboardType: 'decimal-pad' | 'number-pad';
   done: boolean;
@@ -75,20 +86,17 @@ type SetInputProps = {
   onBlur: () => void;
 };
 
-function SetInput({ done, focused, ...props }: SetInputProps) {
-  const styles = useAppStyles(baseStyles);
+function SetInput({ label, done, focused, ...props }: SetInputProps) {
+  const theme = useAppTheme();
+  const styles = useAppStyles(makeStyles);
 
   return (
     <TextInput
       {...props}
-      style={[
-        styles.input,
-        styles.colInput,
-        done && styles.inputDone,
-        focused && styles.inputFocused,
-      ]}
-      placeholderTextColor="#aaa"
+      style={[styles.setInput, done && styles.setInputDone, focused && styles.setInputFocused]}
+      placeholderTextColor={theme.disabledText}
       selectTextOnFocus
+      accessibilityLabel={label}
     />
   );
 }
@@ -104,7 +112,7 @@ function ProgressionHint({
   rows: SetRow[];
   last: LoggedSet[];
 }) {
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
   const prev = last[last.length - 1];
   if (item.rep_max === null || !prev || prev.reps < item.rep_max) return null;
 
@@ -115,22 +123,21 @@ function ProgressionHint({
   if (increased) return null;
 
   return (
-    <View style={styles.progressBox}>
-      <Text style={styles.progressText}>
-        Last time you hit {prev.reps} reps on your last set
-        {prevWeight > 0 ? ` at ${prevWeight} kg` : ''}. You can go up in weight this time, or stay
-        where you are.
-      </Text>
-    </View>
+    <Text style={[styles.note, styles.progress]}>
+      Last time you hit {prev.reps} reps on your last set
+      {prevWeight > 0 ? ` at ${prevWeight} kg` : ''}. You can go up in weight this time, or stay
+      where you are.
+    </Text>
   );
 }
 
 export default function SessionScreen() {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [workoutName, setWorkoutName] = useState('Workout');
+  const [color, setColor] = useState<WorkoutColor | null>(null);
   const [exercises, setExercises] = useState<ExerciseState[]>([]);
   const [loading, setLoading] = useState(true);
   const [finishing, setFinishing] = useState(false);
@@ -192,7 +199,7 @@ export default function SessionScreen() {
               saved: { reps: String(s.reps), weight: String(s.weight_kg) },
             }));
           // Pad with empty rows up to the planned number of sets
-          const target = item.target_sets ?? 3;
+          const target = item.target_sets ?? DEFAULT_TARGET_SETS;
           let next = rows.reduce((max, r) => Math.max(max, r.setNumber), 0) + 1;
           while (rows.length < target) {
             rows.push(emptyRow(item.exercise_id, next++));
@@ -207,6 +214,7 @@ export default function SessionScreen() {
 
         if (!active) return;
         setWorkoutName(session.workout_name || workout.name);
+        setColor(getWorkoutColor(workout.color, workout.id));
         setRestTimerEnabled(workout.rest_timer_enabled === true);
         setRestTimerSeconds(workout.rest_timer_seconds ?? 60);
         setExercises(states);
@@ -261,7 +269,7 @@ export default function SessionScreen() {
 
     const last = await getLastSetsForExercise(replacement.id, id);
     await stageSessionExerciseSwap(id, state.item.id, replacement.id);
-    const target = state.item.target_sets ?? 3;
+    const target = state.item.target_sets ?? DEFAULT_TARGET_SETS;
     const rows = Array.from({ length: target }, (_, index) =>
       emptyRow(replacement.id, index + 1)
     );
@@ -327,6 +335,7 @@ export default function SessionScreen() {
         saved: { reps: String(reps), weight: String(weight) },
       });
       if (restTimerEnabled) {
+        setTimerNow(Date.now());
         setRestTimers((current) => ({
           ...current,
           [exerciseKey]: {
@@ -373,7 +382,7 @@ export default function SessionScreen() {
 
   function requestFinish() {
     const incomplete = exercises.filter((state) => {
-      const targetSets = state.item.target_sets ?? 3;
+      const targetSets = state.item.target_sets ?? DEFAULT_TARGET_SETS;
       const completedSets = state.rows.filter((row) => row.loggedId !== null).length;
       return completedSets < targetSets;
     });
@@ -423,18 +432,68 @@ export default function SessionScreen() {
     }
   }
 
+  const countDone = (rows: SetRow[]) => rows.filter((row) => row.loggedId !== null).length;
+  const totalSets = exercises.reduce((n, state) => n + state.rows.length, 0);
+  const doneSets = exercises.reduce((n, state) => n + countDone(state.rows), 0);
+  // Neutral until the workout is loaded, so the header doesn't flash another color
+  const accent = color?.fill ?? theme.secondaryText;
+  const busy = finishing || cancelling;
+
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={{ headerShown: true, title: workoutName }} />
+    <View style={styles.page}>
+      <StatusBar style="light" />
+      <SafeAreaView style={[styles.header, { backgroundColor: accent }]} edges={['top']}>
+        <View style={styles.headerContent}>
+          <View style={styles.headerRow}>
+            <IconButton
+              icon="back"
+              label="Back"
+              color="#FFFFFF"
+              size={24}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            />
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              {workoutName}
+            </Text>
+            {totalSets > 0 && (
+              <Text style={styles.headerCount}>
+                {doneSets} of {totalSets} sets
+              </Text>
+            )}
+          </View>
+          {totalSets > 0 && (
+            <View style={styles.segments}>
+              {exercises
+                .filter((state) => state.rows.length > 0)
+                .map(({ item, rows }) => (
+                  <View key={item.id} style={[styles.segment, { flex: rows.length }]}>
+                    <View
+                      style={[
+                        styles.segmentDone,
+                        { width: `${(countDone(rows) / rows.length) * 100}%` },
+                      ]}
+                    />
+                  </View>
+                ))}
+            </View>
+          )}
+        </View>
+      </SafeAreaView>
+
+      {error && (
+        <Text style={styles.errorBar} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
 
       {loading ? (
-        <ActivityIndicator style={styles.center} color={theme.accent} />
+        <ActivityIndicator style={styles.spinner} color={theme.text} />
       ) : (
-        <>
+        <SafeAreaView style={styles.screen} edges={['bottom']}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Text style={styles.hint}>
-              Tap any weight or reps field to edit it. Grey numbers are from your last session and
-              are used if you leave a field empty when you tap ✓.
+            <Text style={[styles.note, styles.titleBlock]}>
+              Grey numbers are from your last session. They are used if you leave a field empty when
+              you check off a set.
             </Text>
 
             {exercises.length === 0 && !error && (
@@ -443,7 +502,7 @@ export default function SessionScreen() {
 
             {exercises.map((state) => {
               const { item, rows, last, originalExercise } = state;
-              const hasLoggedSets = rows.some((row) => row.loggedId !== null);
+              const hasLoggedSets = countDone(rows) > 0;
               const isOriginal = item.exercise_id === originalExercise.id;
               const restTimer = restTimers[item.id];
               const restRemaining =
@@ -452,58 +511,53 @@ export default function SessionScreen() {
                   : Math.max(0, Math.ceil((restTimer.endsAt - timerNow) / 1000));
               return (
                 <View key={item.id} style={styles.card}>
-                  <View style={styles.exerciseHeading}>
-                    <Text style={styles.exerciseName}>{item.exercise.name}</Text>
+                  <View style={styles.row}>
+                    <View style={styles.fill}>
+                      <Text style={styles.itemTitle}>{item.exercise.name}</Text>
+                      <Text style={styles.note}>
+                        {item.exercise.muscle_target}
+                        {item.rep_min !== null && item.rep_max !== null
+                          ? `, ${item.rep_min} to ${item.rep_max} reps`
+                          : ''}
+                      </Text>
+                    </View>
                     {restRemaining !== null && (
                       <View
                         style={[
-                          styles.restTimerBadge,
-                          restRemaining === 0 && styles.restTimerBadgeDone,
+                          styles.rest,
+                          { backgroundColor: restRemaining > 0 ? accent : theme.field },
                         ]}
                       >
-                        <Text
-                          style={[
-                            styles.restTimerText,
-                            restRemaining === 0 && styles.restTimerTextDone,
-                          ]}
-                        >
-                          {`Rest ${formatRestDuration(restRemaining)}`}
+                        <Text style={[styles.restText, restRemaining === 0 && { color: theme.text }]}>
+                          {restRemaining > 0 ? `Rest ${formatRestDuration(restRemaining)}` : 'Rest done'}
                         </Text>
                       </View>
                     )}
+                    {/* A swap would lose logged sets, so it is only offered before the first one */}
+                    {!hasLoggedSets && restRemaining === null && (
+                      <StyledButton
+                        label={isOriginal ? 'Swap' : 'Swap back'}
+                        variant="secondary"
+                        style={styles.swap}
+                        onPress={() => {
+                          if (isOriginal) {
+                            setSwappingExercise(state);
+                          } else {
+                            swapTo(state, originalExercise).catch((e: unknown) =>
+                              setError(e instanceof Error ? e.message : 'Could not swap exercise.')
+                            );
+                          }
+                        }}
+                      />
+                    )}
                   </View>
-                  <Text style={styles.exerciseMuscle}>{item.exercise.muscle_target}</Text>
-                  <Pressable
-                    onPress={() => {
-                      if (isOriginal) {
-                        setSwappingExercise(state);
-                      } else {
-                        swapTo(state, originalExercise).catch((e: unknown) =>
-                          setError(e instanceof Error ? e.message : 'Could not swap exercise.')
-                        );
-                      }
-                    }}
-                    disabled={hasLoggedSets}
-                  >
-                    <Text style={[styles.swapText, hasLoggedSets && styles.swapDisabled]}>
-                      {isOriginal ? 'Swap' : 'Swap back'}
-                    </Text>
-                  </Pressable>
-                  {hasLoggedSets && (
-                    <Text style={styles.swapHint}>Undo logged sets before swapping.</Text>
-                  )}
-                  {item.rep_min !== null && item.rep_max !== null && (
-                    <Text style={styles.target}>
-                      Target: {item.rep_min}–{item.rep_max} reps
-                    </Text>
-                  )}
                   <ProgressionHint item={item} rows={rows} last={last} />
 
-                  <View style={styles.headerRow}>
-                    <Text style={[styles.headerText, styles.colSet]}>Set</Text>
-                    <Text style={[styles.headerText, styles.colInput]}>kg</Text>
-                    <Text style={[styles.headerText, styles.colInput]}>Reps</Text>
-                    <View style={styles.colAction} />
+                  <View style={styles.setRow}>
+                    <Text style={[styles.columnTitle, styles.setNumber]}>Set</Text>
+                    <Text style={[styles.columnTitle, styles.fill]}>kg</Text>
+                    <Text style={[styles.columnTitle, styles.fill]}>Reps</Text>
+                    <View style={styles.actions} />
                   </View>
 
                   {rows.map((row) => {
@@ -513,9 +567,10 @@ export default function SessionScreen() {
                     const repsKey = `${row.key}-reps`;
                     return (
                       <View key={row.key} style={styles.setRow}>
-                        <Text style={[styles.setNumber, styles.colSet]}>{row.setNumber}</Text>
+                        <Text style={[styles.label, styles.setNumber]}>{row.setNumber}</Text>
                         <SetInput
                           value={row.weight}
+                          label={`Set ${row.setNumber}, weight in kg`}
                           placeholder={prev ? String(prev.weight_kg) : '0'}
                           keyboardType="decimal-pad"
                           done={done}
@@ -529,6 +584,7 @@ export default function SessionScreen() {
                         />
                         <SetInput
                           value={row.reps}
+                          label={`Set ${row.setNumber}, reps`}
                           placeholder={prev ? String(prev.reps) : '0'}
                           keyboardType="number-pad"
                           done={done}
@@ -540,233 +596,199 @@ export default function SessionScreen() {
                             saveEdit(item.exercise_id, row);
                           }}
                         />
-                        <View style={[styles.colAction, styles.actions]}>
+                        <View style={styles.actions}>
                           <Pressable
-                            style={[styles.check, done && styles.checkDone]}
+                            style={[
+                              styles.check,
+                              done && { borderWidth: 0, backgroundColor: accent },
+                            ]}
                             onPress={() => toggleSet(item.exercise_id, item.id, row, prev)}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: done }}
+                            accessibilityLabel={`Set ${row.setNumber} done`}
                           >
-                            <Text style={done ? styles.checkTextDone : styles.checkText}>✓</Text>
+                            <LineIcon
+                              name="check"
+                              color={done ? '#FFFFFF' : theme.secondaryText}
+                              size={22}
+                              strokeWidth={done ? 2 : 1.6}
+                            />
                           </Pressable>
-                          {!done && (
-                            <Pressable onPress={() => removeRow(item.exercise_id, row.key)} hitSlop={8}>
-                              <Text style={styles.remove}>✕</Text>
-                            </Pressable>
-                          )}
+                          <View style={styles.removeSlot}>
+                            {!done && (
+                              <IconButton
+                                icon="close"
+                                label={`Remove set ${row.setNumber}`}
+                                size={16}
+                                style={styles.remove}
+                                onPress={() => removeRow(item.exercise_id, row.key)}
+                              />
+                            )}
+                          </View>
                         </View>
                       </View>
                     );
                   })}
 
-                  <Pressable style={styles.addSet} onPress={() => addRow(item.exercise_id)}>
-                    <Text style={styles.addSetText}>+ Add set</Text>
-                  </Pressable>
+                  <StyledButton label="Add set" variant="plain" onPress={() => addRow(item.exercise_id)} />
                 </View>
               );
             })}
 
-            {error && <Text style={styles.error}>{error}</Text>}
-          </ScrollView>
-
-          <View style={styles.footer}>
             {confirmingFinish ? (
-              <View style={styles.finishWarning}>
-                <Text style={styles.finishWarningText}>
+              <View style={styles.card}>
+                <Text style={styles.body}>
                   Some exercises haven't been completed. Go back to your workout or finish anyway?
                 </Text>
-                <Pressable
-                  style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
+                <StyledButton
+                  label="Back to workout"
+                  variant="secondary"
                   onPress={() => setConfirmingFinish(false)}
-                  disabled={finishing || cancelling}
-                >
-                  <Text style={styles.cancelButtonText}>Back to workout</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
+                  disabled={busy}
+                />
+                <StyledButton
+                  label="Finish anyway"
                   onPress={finish}
-                  disabled={finishing || cancelling}
-                >
-                  {finishing ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Finish anyway</Text>
-                  )}
-                </Pressable>
+                  isLoading={finishing}
+                  disabled={busy}
+                />
               </View>
             ) : confirmingCancel ? (
-              <View style={styles.finishWarning}>
-                <Text style={styles.finishWarningText}>
+              <View style={styles.card}>
+                <Text style={styles.body}>
                   You have already logged sets in this workout. Are you sure you want to cancel?
                 </Text>
-                <Pressable
-                  style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
+                <StyledButton
+                  label="Keep working out"
+                  variant="secondary"
                   onPress={() => setConfirmingCancel(false)}
-                  disabled={finishing || cancelling}
-                >
-                  <Text style={styles.cancelButtonText}>Keep working out</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
+                  disabled={busy}
+                />
+                <StyledButton
+                  label="Cancel anyway"
+                  color={theme.dangerFill}
                   onPress={cancel}
-                  disabled={finishing || cancelling}
-                >
-                  {cancelling ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Cancel anyway</Text>
-                  )}
-                </Pressable>
+                  isLoading={cancelling}
+                  disabled={busy}
+                />
               </View>
             ) : (
-              <>
-                <Pressable
-                  style={[styles.primaryButton, (finishing || cancelling) && styles.disabled]}
+              <View style={styles.footer}>
+                <StyledButton
+                  label="Finish workout"
+                  size="large"
                   onPress={requestFinish}
-                  disabled={finishing || cancelling}
-                >
-                  {finishing ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Finish workout</Text>
-                  )}
-                </Pressable>
-                <Pressable
-                  style={[styles.cancelButton, (finishing || cancelling) && styles.disabled]}
+                  isLoading={finishing}
+                  disabled={busy}
+                />
+                <StyledButton
+                  label="Cancel workout"
+                  variant="plain"
                   onPress={requestCancel}
-                  disabled={finishing || cancelling}
-                >
-                  {cancelling ? (
-                    <ActivityIndicator color={theme.secondaryText} />
-                  ) : (
-                    <Text style={styles.cancelButtonText}>Cancel workout</Text>
-                  )}
-                </Pressable>
-              </>
+                  isLoading={cancelling}
+                  disabled={busy}
+                />
+              </View>
             )}
-          </View>
-          <ExercisePicker
-            visible={swappingExercise !== null}
-            onClose={() => setSwappingExercise(null)}
-            onPick={async (replacement) => {
-              if (swappingExercise) await swapTo(swappingExercise, replacement);
-              setSwappingExercise(null);
-            }}
-            pickedIds={exercises.flatMap((state) => [
-              state.item.exercise_id,
-              state.originalExercise.id,
-            ])}
-            title="Swap exercise"
-            muscleTarget={swappingExercise?.item.exercise.muscle_target}
-            allowCreate={false}
-          />
-        </>
+          </ScrollView>
+        </SafeAreaView>
       )}
-    </SafeAreaView>
+
+      <ExercisePicker
+        visible={swappingExercise !== null}
+        onClose={() => setSwappingExercise(null)}
+        onPick={async (replacement) => {
+          if (swappingExercise) await swapTo(swappingExercise, replacement);
+          setSwappingExercise(null);
+        }}
+        pickedIds={exercises.flatMap((state) => [
+          state.item.exercise_id,
+          state.originalExercise.id,
+        ])}
+        title="Swap exercise"
+        muscleTarget={swappingExercise?.item.exercise.muscle_target}
+        allowCreate={false}
+      />
+    </View>
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  center: { marginTop: 40 },
-  content: { padding: 20, gap: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  hint: { color: '#666', fontSize: 13, lineHeight: 18 },
-  empty: { color: '#888', textAlign: 'center', marginTop: 20 },
-  error: { color: '#444' },
-  card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3', gap: 8 },
-  exerciseHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  exerciseName: { flex: 1, fontSize: 18, fontWeight: '700' },
-  restTimerBadge: {
-    backgroundColor: '#111',
-    borderRadius: 10,
-    paddingVertical: 6,
-    paddingHorizontal: 9,
-  },
-  restTimerBadgeDone: { backgroundColor: '#e3f5e6' },
-  restTimerText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  restTimerTextDone: { color: '#16803c' },
-  exerciseMuscle: { color: '#666', marginBottom: 4 },
-  swapText: { color: '#0a84ff', fontWeight: '600', paddingVertical: 4 },
-  swapDisabled: { color: '#999' },
-  swapHint: { color: '#777', fontSize: 12 },
-  target: { color: '#444', fontWeight: '600' },
-  progressBox: {
-    backgroundColor: '#F2F2F2',
-    borderWidth: 1,
-    borderColor: '#D5D5D5',
-    borderRadius: 8,
-    padding: 10,
-  },
-  progressText: { color: '#444', fontSize: 13, lineHeight: 18 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerText: { color: '#666', fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  setRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  colSet: { width: 28, textAlign: 'center' },
-  colInput: { flex: 1, minWidth: 0 },
-  colAction: { width: 64 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  setNumber: { fontWeight: '600' },
-  input: {
-    borderWidth: 1.5,
-    borderColor: '#9a9a9a',
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    textAlign: 'center',
-    fontSize: 17,
-    fontWeight: '600',
-    backgroundColor: '#fff',
-  },
-  inputDone: { backgroundColor: '#e3f5e6', borderColor: '#7cc78b' },
-  inputFocused: { borderColor: '#0a84ff', borderWidth: 2 },
-  check: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#bbb',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-  },
-  checkDone: { backgroundColor: '#2e9e4f', borderColor: '#2e9e4f' },
-  checkText: { color: '#bbb', fontWeight: '700' },
-  checkTextDone: { color: '#fff', fontWeight: '700' },
-  remove: { color: '#444', fontSize: 16 },
-  addSet: { paddingVertical: 8, alignItems: 'center' },
-  addSetText: { fontWeight: '600' },
-  footer: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, gap: 10 },
-  finishWarning: {
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#FFF8E1',
-    borderWidth: 1,
-    borderColor: '#E6C86E',
-  },
-  finishWarningText: { color: '#5C4810', fontSize: 14, lineHeight: 20 },
-  primaryButton: {
-    backgroundColor: '#111',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  cancelButton: {
-    borderWidth: 1,
-    borderColor: '#444',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  cancelButtonText: { color: '#444', fontSize: 15, fontWeight: '600' },
-  disabled: { opacity: 0.5 },
-});
+const makeStyles = (theme: AppTheme) => {
+  const shared = sharedStyles(theme);
+  return {
+    ...shared,
+    page: { flex: 1, backgroundColor: theme.background },
+    card: { ...shared.card, padding: 18, gap: 10 },
+    header: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+    headerContent: {
+      width: '100%' as const,
+      maxWidth: 520,
+      alignSelf: 'center' as const,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 22,
+    },
+    headerRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
+    headerTitle: {
+      flex: 1,
+      minWidth: 0,
+      fontFamily: font.semibold,
+      fontSize: 22,
+      lineHeight: 30,
+      color: '#FFFFFF',
+    },
+    headerCount: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: '#FFFFFF' },
+    segments: { flexDirection: 'row' as const, gap: 5, paddingTop: 12, paddingHorizontal: 4 },
+    segment: {
+      height: 8,
+      borderRadius: 4,
+      overflow: 'hidden' as const,
+      backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    },
+    segmentDone: { height: 8, borderRadius: 4, backgroundColor: '#FFFFFF' },
+    errorBar: { ...shared.error, textAlign: 'center' as const, padding: 12, paddingBottom: 0 },
+    progress: { padding: 12, borderRadius: 14, overflow: 'hidden' as const, backgroundColor: theme.field },
+    rest: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 12 },
+    restText: {
+      fontFamily: font.semibold,
+      fontSize: 13,
+      lineHeight: 20,
+      color: '#FFFFFF',
+      fontVariant: ['tabular-nums' as const],
+    },
+    swap: { minHeight: 40, paddingHorizontal: 16 },
+    columnTitle: { ...shared.note, textAlign: 'center' as const },
+    setRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 },
+    setNumber: { width: 28, textAlign: 'center' as const, color: theme.secondaryText },
+    setInput: {
+      flex: 1,
+      minWidth: 0,
+      height: 46,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: theme.field,
+      paddingVertical: 0,
+      paddingHorizontal: 4,
+      textAlign: 'center' as const,
+      fontFamily: font.semibold,
+      fontSize: 17,
+      color: theme.text,
+      backgroundColor: theme.field,
+    },
+    setInputDone: { backgroundColor: 'transparent' },
+    setInputFocused: { borderColor: theme.text },
+    actions: { flexDirection: 'row' as const, alignItems: 'center' as const, width: 72 },
+    check: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      borderWidth: 1.5,
+      borderColor: theme.border,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    removeSlot: { width: 28 },
+    remove: { width: 36, marginRight: -8 },
+    footer: { gap: 10, paddingTop: 4, paddingBottom: 16 },
+  };
+};

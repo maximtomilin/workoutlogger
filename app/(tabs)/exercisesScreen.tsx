@@ -1,27 +1,27 @@
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import EditExerciseModal from '@/components/EditExerciseModal';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
+import IconButton from '@/components/IconButton';
+import LineIcon from '@/components/LineIcon';
 import { getExercises } from '@/services/exerciseService';
+import { getExerciseWorkouts, type ExerciseWorkout } from '@/services/workoutExerciseService';
 import type { Exercise } from '@/types';
 import { useSyncStatus } from '@/offline/syncStatus';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { getWorkoutColor } from '@/theme/workoutColors';
 
 export default function ExercisesScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
+  const tabBarSpace = useTabBarSpace();
   const dataVersion = useSyncStatus((state) => state.dataVersion);
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [exerciseWorkouts, setExerciseWorkouts] = useState<ExerciseWorkout[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -31,10 +31,11 @@ export default function ExercisesScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getExercises()
-        .then((data) => {
+      Promise.all([getExercises(), getExerciseWorkouts()])
+        .then(([allExercises, workouts]) => {
           if (!active) return;
-          setExercises(data);
+          setExercises(allExercises);
+          setExerciseWorkouts(workouts);
           setError(null);
         })
         .catch((e: unknown) => {
@@ -65,28 +66,34 @@ export default function ExercisesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <Text style={styles.title}>Exercises</Text>
-      <Text style={styles.subtitle}>
-        {exercises.length} {exercises.length === 1 ? 'exercise' : 'exercises'} saved · tap one to see your progress
-      </Text>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.top}>
+        <View style={styles.titleBlock}>
+          <Text style={styles.title}>Exercises</Text>
+          <Text style={styles.note}>Tap one to see your progress</Text>
+        </View>
 
-      <TextInput
-        style={styles.search}
-        placeholder="Search by name or muscle"
-        value={search}
-        onChangeText={setSearch}
-      />
+        <View style={styles.search}>
+          <LineIcon name="search" color={theme.secondaryText} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by name or muscle"
+            placeholderTextColor={theme.secondaryText}
+            value={search}
+            onChangeText={setSearch}
+          />
+        </View>
+      </View>
 
       {loading ? (
-        <ActivityIndicator style={styles.center} color={theme.accent} />
+        <ActivityIndicator style={styles.spinner} color={theme.text} />
       ) : error ? (
-        <Text style={styles.error}>{error}</Text>
+        <Text style={[styles.error, styles.titleBlock, styles.top]}>{error}</Text>
       ) : (
         <FlatList
           data={filtered}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: tabBarSpace }}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <Text style={styles.empty}>
@@ -95,17 +102,44 @@ export default function ExercisesScreen() {
                 : 'No exercises match your search.'}
             </Text>
           }
-          renderItem={({ item }) => (
-            <Pressable style={styles.row} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: item.id } })}>
-              <Text style={styles.name}>{item.name}</Text>
-              <View style={styles.chip}>
-                <Text style={styles.chipText}>{item.muscle_target}</Text>
+          renderItem={({ item, index }) => {
+            const workout = exerciseWorkouts.find((w) => w.exercise_id === item.id);
+            return (
+              <View
+                style={[
+                  styles.exercise,
+                  index === 0 && styles.first,
+                  index === filtered.length - 1 && styles.last,
+                ]}
+              >
+                <View style={[styles.exerciseRow, index > 0 && styles.divider]}>
+                  <Pressable
+                    style={styles.open}
+                    onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: item.id } })}
+                    accessibilityRole="button"
+                  >
+                    <View
+                      style={[
+                        styles.tile,
+                        workout && {
+                          backgroundColor: getWorkoutColor(workout.color, workout.workout_id).fill,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.tileText, workout && { color: '#FFFFFF' }]}>
+                        {item.name.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.fill}>
+                      <Text style={styles.itemTitle}>{item.name}</Text>
+                      <Text style={styles.note}>{item.muscle_target}</Text>
+                    </View>
+                  </Pressable>
+                  <IconButton icon="edit" label={`Edit ${item.name}`} onPress={() => setEditing(item)} />
+                </View>
               </View>
-              <Pressable onPress={() => setEditing(item)} hitSlop={8}>
-                <Text style={styles.edit}>Edit</Text>
-              </Pressable>
-            </Pressable>
-          )}
+            );
+          }}
         />
       )}
 
@@ -119,46 +153,47 @@ export default function ExercisesScreen() {
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#fff',
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
-  },
-  title: { fontSize: 28, fontWeight: '700' },
-  subtitle: { color: '#666', marginTop: 2, marginBottom: 16 },
+const makeStyles = (theme: AppTheme) => ({
+  ...sharedStyles(theme),
+  top: { padding: 16, gap: 16 },
   search: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    padding: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 10,
+    height: 48,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    backgroundColor: theme.card,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 48,
+    fontFamily: font.regular,
     fontSize: 16,
-    marginBottom: 16,
+    color: theme.text,
   },
-  center: { marginTop: 40 },
-  list: { gap: 10, paddingBottom: 20 },
-  empty: { textAlign: 'center', color: '#888', marginTop: 40 },
-  error: { color: '#444' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 10,
-    backgroundColor: '#f3f3f3',
+  // The rows together form one card, but stay separate so a long list scrolls smoothly
+  exercise: { paddingLeft: 18, paddingRight: 8, backgroundColor: theme.card },
+  first: { paddingTop: 4, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  last: { paddingBottom: 4, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  exerciseRow: { flexDirection: 'row' as const, alignItems: 'center' as const },
+  open: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 66,
+    paddingVertical: 10,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 14,
   },
-  name: { flex: 1, fontSize: 16, fontWeight: '600' },
-  chip: {
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ddd',
+  tile: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: theme.field,
   },
-  chipText: { color: '#444', fontSize: 13 },
-  edit: { color: '#0a84ff', fontWeight: '600' },
+  tileText: { fontFamily: font.semibold, fontSize: 17, lineHeight: 26, color: theme.secondaryText },
 });

@@ -8,7 +8,7 @@ interface SpinnerProps {
 
 export function Spinner({ size = 'small', color }: SpinnerProps) {
   const theme = useAppTheme();
-  return <ActivityIndicator size={size} color={color ?? theme.accent} style={styles.base} />;
+  return <ActivityIndicator size={size} color={color ?? theme.text} style={styles.base} />;
 }
 
 const styles = StyleSheet.create({

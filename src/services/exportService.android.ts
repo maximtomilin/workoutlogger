@@ -11,8 +11,9 @@ function toExport(session: HistorySession): WorkoutExport {
     id: session.id,
     started_at: session.started_at,
     completed_at: session.completed_at ?? session.started_at,
+    workout_id: session.workout_id,
     workout_name: session.workout_name ?? null,
-    workout: null,
+    workout: { name: 'Workout', color: session.workout_color },
     logged_sets: session.sets,
   });
   return { ...result, notSynced: session.not_synced };

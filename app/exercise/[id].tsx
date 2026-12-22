@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ProgressChart from '@/components/ProgressChart';
 import { getExercise } from '@/services/exerciseService';
 import { getExerciseProgress, type ProgressPoint } from '@/services/progressService';
+import { getExerciseWorkouts, type ExerciseWorkout } from '@/services/workoutExerciseService';
 import type { Exercise } from '@/types';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { getWorkoutColor } from '@/theme/workoutColors';
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -15,20 +18,22 @@ const formatDate = (iso: string) =>
 
 export default function ExerciseProgressScreen() {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const [exercise, setExercise] = useState<Exercise | null>(null);
+  const [workout, setWorkout] = useState<ExerciseWorkout | undefined>();
   const [points, setPoints] = useState<ProgressPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getExercise(id), getExerciseProgress(id)])
-      .then(([ex, progress]) => {
+    Promise.all([getExercise(id), getExerciseProgress(id), getExerciseWorkouts()])
+      .then(([ex, progress, exerciseWorkouts]) => {
         if (!active) return;
         setExercise(ex);
         setPoints(progress);
+        setWorkout(exerciseWorkouts.find((w) => w.exercise_id === id));
       })
       .catch((e: unknown) => {
         if (active) setError(e instanceof Error ? e.message : 'Failed to load progress.');
@@ -47,65 +52,70 @@ export default function ExerciseProgressScreen() {
   const latest = points[points.length - 1];
   const change = first && latest ? round(latest.maxWeightKg - first.maxWeightKg) : 0;
 
+  // The color of the workout this exercise is in, like on the exercises tab
+  const color = workout && getWorkoutColor(workout.color, workout.workout_id);
+  const lineColor = color ? (theme.dark ? color.onDark : color.fill) : theme.text;
+
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ headerShown: true, title: exercise?.name ?? 'Progress' }} />
 
       {loading ? (
-        <ActivityIndicator style={styles.center} color={theme.accent} />
+        <ActivityIndicator style={styles.spinner} color={theme.text} />
       ) : error ? (
-        <Text style={styles.error}>{error}</Text>
+        <Text style={[styles.error, styles.content]}>{error}</Text>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          {exercise && <Text style={styles.muscle}>{exercise.muscle_target}</Text>}
+          {exercise && <Text style={[styles.note, styles.titleBlock]}>{exercise.muscle_target}</Text>}
 
-          {points.length === 0 ? (
-            <Text style={styles.empty}>
-              No sets logged for this exercise yet. Once you log some, your progress shows up here.
-            </Text>
-          ) : !hasWeight ? (
-            <Text style={styles.empty}>
-              Every set for this exercise was bodyweight, so there is no weight to chart yet.
-            </Text>
+          {!hasWeight ? (
+            <View style={styles.card}>
+              <Text style={styles.note}>
+                {points.length === 0
+                  ? 'No sets logged for this exercise yet. Once you log some, your progress shows up here.'
+                  : 'Every set for this exercise was bodyweight, so there is no weight to chart yet.'}
+              </Text>
+            </View>
           ) : (
             <>
-              <View style={styles.stats}>
-                <View style={styles.stat}>
-                  <Text style={styles.statValue}>{best} kg</Text>
-                  <Text style={styles.statLabel}>Best</Text>
-                </View>
-                <View style={styles.stat}>
-                  <Text style={styles.statValue}>{latest.maxWeightKg} kg</Text>
-                  <Text style={styles.statLabel}>Latest</Text>
-                </View>
-                <View style={styles.stat}>
-                  <Text style={styles.statValue}>
-                    {change > 0 ? '+' : ''}
-                    {change} kg
-                  </Text>
-                  <Text style={styles.statLabel}>Since first</Text>
-                </View>
+              <View style={[styles.card, styles.between]}>
+                {[
+                  { label: 'Best', value: `${best} kg` },
+                  { label: 'Latest', value: `${latest.maxWeightKg} kg` },
+                  { label: 'Since first', value: `${change > 0 ? '+' : ''}${change} kg` },
+                ].map((stat) => (
+                  <View key={stat.label}>
+                    <Text style={styles.note}>{stat.label}</Text>
+                    <Text style={styles.statValue}>{stat.value}</Text>
+                  </View>
+                ))}
               </View>
 
-              <View style={styles.chartCard}>
-                <Text style={styles.chartTitle}>Max weight per session</Text>
+              <View style={styles.card}>
+                <Text style={styles.itemTitle}>Max weight per session</Text>
                 <ProgressChart
+                  color={lineColor}
                   points={points.map((p) => ({
                     time: new Date(p.date).getTime(),
                     value: p.maxWeightKg,
+                    label: `${formatDate(p.date)}: ${p.maxWeightKg} kg for ${p.repsAtMax} reps`,
                   }))}
                 />
               </View>
 
-              <Text style={styles.sectionTitle}>Sessions</Text>
-              {[...points].reverse().map((p) => (
-                <View key={p.sessionId} style={styles.row}>
-                  <Text style={styles.rowDate}>{formatDate(p.date)}</Text>
-                  <Text style={styles.rowValue}>
-                    {p.maxWeightKg} kg × {p.repsAtMax}
-                  </Text>
-                </View>
-              ))}
+              <View style={[styles.card, styles.sessions]}>
+                {[...points].reverse().map((p, index) => (
+                  <View
+                    key={p.sessionId}
+                    style={[styles.between, styles.session, index > 0 && styles.divider]}
+                  >
+                    <Text style={[styles.body, { color: theme.secondaryText }]}>{formatDate(p.date)}</Text>
+                    <Text style={styles.itemTitle}>
+                      {p.maxWeightKg} kg × {p.repsAtMax}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </>
           )}
         </ScrollView>
@@ -114,27 +124,10 @@ export default function ExerciseProgressScreen() {
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', width: '100%', maxWidth: 520, alignSelf: 'center' },
-  center: { marginTop: 40 },
-  content: { padding: 20, gap: 16 },
-  muscle: { color: '#666' },
-  empty: { color: '#888', textAlign: 'center', marginTop: 20 },
-  error: { color: '#444', padding: 20 },
-  stats: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#f3f3f3', alignItems: 'center' },
-  statValue: { fontSize: 18, fontWeight: '700' },
-  statLabel: { color: '#666', marginTop: 2, fontSize: 12 },
-  chartCard: { padding: 14, borderRadius: 12, backgroundColor: '#f3f3f3', gap: 8 },
-  chartTitle: { fontWeight: '600' },
-  sectionTitle: { fontSize: 14, fontWeight: '600', color: '#444', marginTop: 4 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ddd',
-  },
-  rowDate: { color: '#444' },
-  rowValue: { fontWeight: '600' },
+const makeStyles = (theme: AppTheme) => ({
+  ...sharedStyles(theme),
+  between: { flexDirection: 'row' as const, justifyContent: 'space-between' as const },
+  statValue: { fontFamily: font.semibold, fontSize: 22, lineHeight: 30, color: theme.text },
+  sessions: { paddingVertical: 6 },
+  session: { paddingVertical: 12 },
 });

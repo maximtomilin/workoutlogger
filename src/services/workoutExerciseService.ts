@@ -25,6 +25,26 @@ export async function getWorkoutExercises(
   })) as WorkoutExerciseWithExercise[];
 }
 
+export type ExerciseWorkout = { exercise_id: string; workout_id: string; color: string | null };
+
+// The saved workouts each exercise is part of, oldest workout first
+export async function getExerciseWorkouts(): Promise<ExerciseWorkout[]> {
+  const { data, error } = await supabase
+    .from('workouts')
+    .select('id, color, workout_exercises(exercise_id)')
+    .eq('is_temporary', false)
+    .order('created_at')
+    .order('id');
+  if (error) throw error;
+  return data.flatMap((workout) =>
+    workout.workout_exercises.map(({ exercise_id }) => ({
+      exercise_id,
+      workout_id: workout.id,
+      color: workout.color,
+    }))
+  );
+}
+
 export type SessionExerciseSwap = {
   workout_exercise_id: string;
   replacement_exercise_id: string;

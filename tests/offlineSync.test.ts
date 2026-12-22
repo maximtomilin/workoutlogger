@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { WorkoutStore } from '../src/offline/store';
 import { pullSnapshot, pushSessions } from '../src/offline/sync';
 import { OfflineError, type Remote } from '../src/offline/types';
+import { getWorkoutColor, suggestWorkoutColor, WORKOUT_COLORS } from '../src/theme/workoutColors';
 import { asUser, openPhoneDatabase, openServer, OTHER_USER, remoteFor } from './helpers';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -367,5 +368,43 @@ describe('existing database functions', () => {
       'insert into workout_sessions (workout_id) values ($1) returning id', [plan]);
     await asUser(pg, 'select complete_workout_session($1)', [id]);
     expect(await one('select completed_at is not null as done from workout_sessions')).toEqual({ done: true });
+  });
+});
+
+describe('workout colors', () => {
+  it('reach the phone, its exercises and its history', async () => {
+    await asUser(pg, `update workouts set color = 'teal' where id = $1`, [plan]);
+    await pullSnapshot(store, remote);
+    expect((await store.getWorkout(plan)).color).toBe('teal');
+    expect(await store.getExerciseWorkouts()).toEqual(
+      expect.arrayContaining([{ exercise_id: bench, workout_id: plan, color: 'teal' }])
+    );
+
+    const sizes = await store.getWorkoutSizes();
+    expect(sizes.find((s) => s.workout_id === plan)?.exercise_count).toBeGreaterThan(0);
+
+    const session = await store.startSession(plan, 'Push');
+    await store.logSet(set(session.id, bench));
+    await store.completeSession(session.id);
+    expect((await store.getHistory(1))[0].workout_color).toBe('teal');
+  });
+
+  it('are kept for a temporary workout that only exists on the phone', async () => {
+    const workout = await store.createTemporaryWorkout({ name: 'Hotel gym', is_temporary: true, color: 'pink' });
+    expect((await store.getWorkout(workout.id)).color).toBe('pink');
+  });
+
+  it('match the names the database accepts', async () => {
+    for (const { name } of WORKOUT_COLORS) {
+      await asUser(pg, 'update workouts set color = $1 where id = $2', [name, plan]);
+    }
+    await expect(asUser(pg, `update workouts set color = 'beige'`)).rejects.toThrow();
+  });
+
+  it('are different for the first workouts and stay the same without a pick', () => {
+    const first = suggestWorkoutColor([]);
+    const second = suggestWorkoutColor([first]);
+    expect(second).not.toBe(first);
+    expect(getWorkoutColor(null, plan)).toBe(getWorkoutColor(undefined, plan));
   });
 });

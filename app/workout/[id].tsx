@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
+import IconButton from '@/components/IconButton';
+import { StyledButton } from '@/components/StyledButton';
+import ThemedSwitch from '@/components/ThemedSwitch';
 import { exportText } from '@/services/exportActions';
 import { getLatestWorkoutExport } from '@/services/exportService';
 import {
@@ -24,10 +19,10 @@ import {
 import { deleteWorkout, getWorkout, updateWorkout } from '@/services/workoutService';
 import { parseRepRange } from '@/types/repRange';
 import { formatRestDuration, parseRestDuration } from '@/types/restTimer';
-import type { Exercise, WorkoutExerciseWithExercise } from '@/types';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
-
-const DEFAULT_SETS = 3;
+import { DEFAULT_TARGET_SETS, type Exercise, type WorkoutExerciseWithExercise } from '@/types';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { getWorkoutColor } from '@/theme/workoutColors';
 
 type Draft = { sets: string; min: string; max: string };
 
@@ -35,17 +30,21 @@ function summary(item: WorkoutExerciseWithExercise): string {
   const parts = [item.exercise.muscle_target];
   if (item.target_sets) parts.push(`${item.target_sets} sets`);
   if (item.rep_min !== null && item.rep_max !== null) {
-    parts.push(`${item.rep_min}–${item.rep_max} reps`);
+    parts.push(`${item.rep_min} to ${item.rep_max} reps`);
   }
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 export default function EditWorkoutScreen() {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const [name, setName] = useState('Edit workout');
+  const [saved, setSaved] = useState<{ name: string; color: string } | null>(null);
+  const [name, setName] = useState('');
+  const [color, setColor] = useState('');
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsMessage, setDetailsMessage] = useState(false);
   const [items, setItems] = useState<WorkoutExerciseWithExercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -73,7 +72,13 @@ export default function EditWorkoutScreen() {
     Promise.all([getWorkout(id), getWorkoutExercises(id)])
       .then(([workout, exercises]) => {
         if (!active) return;
-        setName(workout.name);
+        const details = {
+          name: workout.name,
+          color: getWorkoutColor(workout.color, workout.id).name,
+        };
+        setSaved(details);
+        setName(details.name);
+        setColor(details.color);
         setRestTimerEnabled(workout.rest_timer_enabled ?? false);
         setRestTimerInput(formatRestDuration(workout.rest_timer_seconds ?? 60));
         setItems(exercises);
@@ -90,6 +95,26 @@ export default function EditWorkoutScreen() {
     };
   }, [id]);
 
+  async function saveDetails() {
+    if (!name.trim()) {
+      setError('Give your workout a name.');
+      return;
+    }
+    setSavingDetails(true);
+    setError(null);
+    try {
+      const details = { name: name.trim(), color };
+      await updateWorkout(id, details);
+      setSaved(details);
+      setName(details.name);
+      setDetailsMessage(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the name and color.');
+    } finally {
+      setSavingDetails(false);
+    }
+  }
+
   // Throws on failure so the picker can show the error
   async function addItem(exercise: Exercise) {
     if (pending.current.has(exercise.id) || items.some((i) => i.exercise_id === exercise.id)) {
@@ -102,7 +127,7 @@ export default function EditWorkoutScreen() {
         workout_id: id,
         exercise_id: exercise.id,
         position,
-        target_sets: DEFAULT_SETS,
+        target_sets: DEFAULT_TARGET_SETS,
         rep_min: repRangesEnabled ? 6 : null,
         rep_max: repRangesEnabled ? 10 : null,
       });
@@ -236,58 +261,189 @@ export default function EditWorkoutScreen() {
     }
   }
 
+  const placeholders = { placeholderTextColor: theme.disabledText };
+  const detailsChanged = saved !== null && (name.trim() !== saved.name || color !== saved.color);
+
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={{ headerShown: true, title: name }} />
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <Stack.Screen options={{ headerShown: true, title: saved?.name ?? 'Edit workout' }} />
+
+      {error && (
+        <Text style={styles.errorBar} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
 
       {loading ? (
-        <ActivityIndicator style={styles.center} color={theme.accent} />
+        <ActivityIndicator style={styles.spinner} color={theme.text} />
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.repRangeToggle}>
-            <View style={styles.repRangeCopy}>
-              <Text style={styles.repRangeTitle}>Rep ranges for all exercises</Text>
-              <Text style={styles.repRangeDescription}>
-                Sets every exercise to 6–10 reps. Turning this off clears all ranges.
+          <View style={styles.card}>
+            <Text style={styles.label}>Name</Text>
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={(value) => {
+                setName(value);
+                setDetailsMessage(false);
+              }}
+              placeholder="e.g. Upper body"
+              placeholderTextColor={theme.secondaryText}
+              editable={!savingDetails}
+              accessibilityLabel="Workout name"
+            />
+            <Text style={styles.label}>Color</Text>
+            <ColorPicker
+              value={color}
+              onChange={(value) => {
+                setColor(value);
+                setDetailsMessage(false);
+              }}
+              disabled={savingDetails}
+            />
+            <StyledButton
+              label="Save name and color"
+              onPress={saveDetails}
+              isLoading={savingDetails}
+              disabled={!detailsChanged}
+            />
+            {detailsMessage && <Text style={styles.success}>Name and color saved.</Text>}
+          </View>
+
+          <Text style={[styles.heading, styles.titleBlock]}>Exercises</Text>
+          {items.length === 0 && <Text style={styles.empty}>No exercises in this workout.</Text>}
+
+          {items.length > 0 && (
+            <View style={[styles.card, styles.list]}>
+              {items.map((item, index) => {
+                const editing = editingId === item.id;
+                return (
+                  <View key={item.id} style={[styles.item, index > 0 && styles.divider]}>
+                    <View style={styles.itemRow}>
+                      <View style={styles.fill}>
+                        <Text style={styles.itemTitle}>{item.exercise.name}</Text>
+                        <Text style={styles.note}>{summary(item)}</Text>
+                      </View>
+                      {!editing && (
+                        <>
+                          <IconButton
+                            icon="edit"
+                            label={`Edit ${item.exercise.name}`}
+                            onPress={() => startEdit(item)}
+                            disabled={updatingRepRanges}
+                          />
+                          <IconButton
+                            icon="close"
+                            label={`Remove ${item.exercise.name}`}
+                            onPress={() => removeItem(item.id)}
+                            disabled={updatingRepRanges}
+                          />
+                        </>
+                      )}
+                    </View>
+
+                    {editing && (
+                      <>
+                        <View style={styles.fields}>
+                          <TextInput
+                            style={styles.smallInput}
+                            keyboardType="number-pad"
+                            value={draft.sets}
+                            editable={!updatingRepRanges}
+                            onChangeText={(t) => setDraft((d) => ({ ...d, sets: t }))}
+                            accessibilityLabel="Sets"
+                          />
+                          <Text style={styles.note}>sets</Text>
+                          <TextInput
+                            {...placeholders}
+                            style={styles.smallInput}
+                            keyboardType="number-pad"
+                            placeholder="8"
+                            value={draft.min}
+                            editable={!updatingRepRanges}
+                            onChangeText={(t) => setDraft((d) => ({ ...d, min: t }))}
+                            accessibilityLabel="Lowest number of reps"
+                          />
+                          <Text style={styles.note}>to</Text>
+                          <TextInput
+                            {...placeholders}
+                            style={styles.smallInput}
+                            keyboardType="number-pad"
+                            placeholder="12"
+                            value={draft.max}
+                            editable={!updatingRepRanges}
+                            onChangeText={(t) => setDraft((d) => ({ ...d, max: t }))}
+                            accessibilityLabel="Highest number of reps"
+                          />
+                          <Text style={styles.note}>reps</Text>
+                        </View>
+                        <View style={styles.row}>
+                          <StyledButton
+                            label="Cancel"
+                            variant="secondary"
+                            style={styles.fill}
+                            onPress={() => setEditingId(null)}
+                            disabled={savingEdit || updatingRepRanges}
+                          />
+                          <StyledButton
+                            label="Save"
+                            style={styles.fill}
+                            onPress={() => saveEdit(item)}
+                            isLoading={savingEdit}
+                            disabled={updatingRepRanges}
+                          />
+                        </View>
+                      </>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          )}
+          <StyledButton
+            label="Add exercise"
+            variant="secondary"
+            onPress={() => setPickerOpen(true)}
+            disabled={updatingRepRanges}
+          />
+
+          <View style={[styles.card, styles.row]}>
+            <View style={styles.fill}>
+              <Text style={styles.itemTitle}>Rep ranges for all exercises</Text>
+              <Text style={styles.note}>
+                Sets every exercise to 6 to 10 reps. Turning this off clears all ranges.
               </Text>
             </View>
-            <Switch
+            <ThemedSwitch
               value={repRangesEnabled}
               onValueChange={toggleRepRanges}
               disabled={items.length === 0 || updatingRepRanges || savingEdit}
-              trackColor={{ false: theme.border, true: theme.accent }}
-              thumbColor={repRangesEnabled ? '#FFFFFF' : '#F4F4F4'}
-              accessibilityLabel="Rep ranges for all exercises"
+              label="Rep ranges for all exercises"
             />
           </View>
 
-          <View style={styles.restTimerCard}>
-            <View style={styles.restTimerToggle}>
-              <View style={styles.repRangeCopy}>
-                <Text style={styles.repRangeTitle}>Rest timer</Text>
-                <Text style={styles.repRangeDescription}>
-                  Start a countdown after checking off each set.
-                </Text>
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.fill}>
+                <Text style={styles.itemTitle}>Rest timer</Text>
+                <Text style={styles.note}>Start a countdown after checking off each set.</Text>
               </View>
-              <Switch
+              <ThemedSwitch
                 value={restTimerEnabled}
                 onValueChange={(enabled) => {
                   setRestTimerEnabled(enabled);
                   setRestTimerSaveMessage(false);
                 }}
                 disabled={savingRestTimer}
-                trackColor={{ false: theme.border, true: theme.accent }}
-                thumbColor={restTimerEnabled ? '#FFFFFF' : '#F4F4F4'}
-                accessibilityLabel="Rest timer"
-                accessibilityRole="switch"
-                accessibilityState={{ checked: restTimerEnabled }}
+                label="Rest timer"
               />
             </View>
             {restTimerEnabled && (
-              <View style={styles.restDurationRow}>
-                <Text style={styles.fieldLabel}>Duration (MM:SS)</Text>
+              <>
+                <Text style={styles.label}>Rest duration (MM:SS)</Text>
                 <TextInput
-                  style={styles.restDurationInput}
+                  {...placeholders}
+                  style={styles.input}
                   value={restTimerInput}
                   onChangeText={(value) => {
                     setRestTimerInput(value);
@@ -299,166 +455,47 @@ export default function EditWorkoutScreen() {
                   editable={!savingRestTimer}
                   accessibilityLabel="Rest duration in minutes and seconds"
                 />
-              </View>
-            )}
-            <Pressable
-              style={[styles.saveRestTimerButton, savingRestTimer && styles.disabled]}
-              onPress={saveRestTimer}
-              disabled={savingRestTimer}
-            >
-              {savingRestTimer ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.saveText}>Save rest timer</Text>
-              )}
-            </Pressable>
-            {restTimerSaveMessage && (
-              <Text style={styles.restTimerSaved}>Rest timer saved.</Text>
-            )}
-          </View>
-
-          <Text style={styles.label}>Exercises</Text>
-          {items.length === 0 && <Text style={styles.empty}>No exercises in this workout.</Text>}
-
-          {items.map((item) => {
-            const editing = editingId === item.id;
-            return (
-              <View key={item.id} style={styles.row}>
-                <View style={styles.rowTop}>
-                  <View style={styles.rowInfo}>
-                    <Text style={styles.exerciseName}>{item.exercise.name}</Text>
-                    <Text style={styles.exerciseSub}>{summary(item)}</Text>
-                  </View>
-                  {!editing && (
-                    <View style={styles.rowActions}>
-                      <Pressable
-                        onPress={() => startEdit(item)}
-                        hitSlop={8}
-                        disabled={updatingRepRanges}
-                      >
-                        <Text style={styles.edit}>Edit</Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => removeItem(item.id)}
-                        hitSlop={8}
-                        disabled={updatingRepRanges}
-                      >
-                        <Text style={styles.remove}>Remove</Text>
-                      </Pressable>
-                    </View>
-                  )}
-                </View>
-
-                {editing && (
-                  <>
-                    <View style={styles.fieldsRow}>
-                      <TextInput
-                        style={styles.smallInput}
-                        keyboardType="number-pad"
-                        value={draft.sets}
-                        editable={!updatingRepRanges}
-                        onChangeText={(t) => setDraft((d) => ({ ...d, sets: t }))}
-                      />
-                      <Text style={styles.fieldLabel}>sets</Text>
-                      <TextInput
-                        style={styles.smallInput}
-                        keyboardType="number-pad"
-                        placeholder="8"
-                        value={draft.min}
-                        editable={!updatingRepRanges}
-                        onChangeText={(t) => setDraft((d) => ({ ...d, min: t }))}
-                      />
-                      <Text style={styles.fieldLabel}>to</Text>
-                      <TextInput
-                        style={styles.smallInput}
-                        keyboardType="number-pad"
-                        placeholder="12"
-                        value={draft.max}
-                        editable={!updatingRepRanges}
-                        onChangeText={(t) => setDraft((d) => ({ ...d, max: t }))}
-                      />
-                      <Text style={styles.fieldLabel}>reps</Text>
-                    </View>
-                    <View style={styles.rowButtons}>
-                      <Pressable
-                        style={styles.cancelButton}
-                        onPress={() => setEditingId(null)}
-                        disabled={savingEdit || updatingRepRanges}
-                      >
-                        <Text style={styles.cancelText}>Cancel</Text>
-                      </Pressable>
-                      <Pressable
-                        style={[
-                          styles.saveButton,
-                          (savingEdit || updatingRepRanges) && styles.disabled,
-                        ]}
-                        onPress={() => saveEdit(item)}
-                        disabled={savingEdit || updatingRepRanges}
-                      >
-                        {savingEdit ? (
-                          <ActivityIndicator color="#fff" />
-                        ) : (
-                          <Text style={styles.saveText}>Save</Text>
-                        )}
-                      </Pressable>
-                    </View>
-                  </>
-                )}
-              </View>
-            );
-          })}
-
-          <Pressable
-            style={[styles.secondaryButton, updatingRepRanges && styles.disabled]}
-            onPress={() => setPickerOpen(true)}
-            disabled={updatingRepRanges}
-          >
-            <Text style={styles.secondaryButtonText}>+ Add exercise</Text>
-          </Pressable>
-
-          <Pressable
-            style={[styles.secondaryButton, exporting && styles.disabled]}
-            onPress={exportLatest}
-            disabled={exporting}
-          >
-            <Text style={styles.secondaryButtonText}>Export last session (.txt)</Text>
-          </Pressable>
-
-          {error && <Text style={styles.error}>{error}</Text>}
-
-          <View style={styles.danger}>
-            {confirming ? (
-              <>
-                <Text style={styles.confirmText}>
-                  Delete this workout? Your logged history is kept.
-                </Text>
-                <View style={styles.rowButtons}>
-                  <Pressable
-                    style={styles.cancelButton}
-                    onPress={() => setConfirming(false)}
-                    disabled={busy}
-                  >
-                    <Text style={styles.cancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.deleteButton, busy && styles.disabled]}
-                    onPress={removeWorkout}
-                    disabled={busy}
-                  >
-                    {busy ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={styles.deleteText}>Yes, delete</Text>
-                    )}
-                  </Pressable>
-                </View>
               </>
-            ) : (
-              <Pressable style={styles.deleteOutline} onPress={() => setConfirming(true)}>
-                <Text style={styles.deleteOutlineText}>Delete workout</Text>
-              </Pressable>
             )}
+            <StyledButton
+              label="Save rest timer"
+              variant="secondary"
+              onPress={saveRestTimer}
+              isLoading={savingRestTimer}
+            />
+            {restTimerSaveMessage && <Text style={styles.success}>Rest timer saved.</Text>}
           </View>
+
+          <StyledButton
+            label="Export last session"
+            variant="secondary"
+            onPress={exportLatest}
+            isLoading={exporting}
+          />
+
+          {confirming ? (
+            <View style={styles.card}>
+              <Text style={styles.body}>Delete this workout? Your logged history is kept.</Text>
+              <View style={styles.row}>
+                <StyledButton
+                  label="Cancel"
+                  variant="secondary"
+                  style={styles.fill}
+                  onPress={() => setConfirming(false)}
+                  disabled={busy}
+                />
+                <StyledButton
+                  label="Yes, delete"
+                  color={theme.dangerFill}
+                  style={styles.fill}
+                  onPress={removeWorkout}
+                  isLoading={busy}
+                />
+              </View>
+            </View>
+          ) : (
+            <StyledButton label="Delete workout" variant="danger" onPress={() => setConfirming(true)} />
+          )}
         </ScrollView>
       )}
 
@@ -472,111 +509,20 @@ export default function EditWorkoutScreen() {
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  center: { marginTop: 40 },
-  content: { padding: 20, gap: 12 },
-  repRangeToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    padding: 14,
-    borderRadius: 10,
-    backgroundColor: '#f3f3f3',
-  },
-  repRangeCopy: { flex: 1, gap: 4 },
-  repRangeTitle: { fontSize: 15, fontWeight: '600' },
-  repRangeDescription: { fontSize: 13, color: '#666' },
-  restTimerCard: { padding: 14, borderRadius: 10, backgroundColor: '#f3f3f3', gap: 10 },
-  restTimerToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  restDurationRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  restDurationInput: {
-    width: 100,
-    borderWidth: 1,
-    borderColor: '#bbb',
-    borderRadius: 8,
-    padding: 8,
-    textAlign: 'center',
-    backgroundColor: '#fff',
-  },
-  saveRestTimerButton: {
-    backgroundColor: '#111',
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  restTimerSaved: { color: '#16803c', fontSize: 13 },
-  label: { fontSize: 14, fontWeight: '600', color: '#444' },
-  empty: { color: '#888' },
-  error: { color: '#444' },
-  row: { padding: 14, borderRadius: 10, backgroundColor: '#f3f3f3', gap: 10 },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowInfo: { flex: 1 },
-  rowActions: { flexDirection: 'row', gap: 14 },
-  exerciseName: { fontSize: 16, fontWeight: '600' },
-  exerciseSub: { color: '#666', marginTop: 2 },
-  edit: { color: '#0a84ff', fontWeight: '600' },
-  remove: { color: '#444', fontWeight: '600' },
-  fieldsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  smallInput: {
-    width: 48,
-    borderWidth: 1,
-    borderColor: '#bbb',
-    borderRadius: 8,
-    padding: 8,
-    textAlign: 'center',
-    backgroundColor: '#fff',
-  },
-  fieldLabel: { color: '#666', marginRight: 6 },
-  rowButtons: { flexDirection: 'row', gap: 12 },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    alignItems: 'center',
-  },
-  cancelText: { fontWeight: '600' },
-  saveButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#111',
-    alignItems: 'center',
-  },
-  saveText: { color: '#fff', fontWeight: '600' },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: '#111',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: { fontSize: 16, fontWeight: '600' },
-  danger: { marginTop: 24, gap: 12 },
-  confirmText: { color: '#444' },
-  deleteButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#444',
-    alignItems: 'center',
-  },
-  deleteText: { color: '#fff', fontWeight: '600' },
-  deleteOutline: {
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#444',
-    alignItems: 'center',
-  },
-  deleteOutlineText: { color: '#444', fontWeight: '600' },
-  disabled: { opacity: 0.5 },
-});
+const makeStyles = (theme: AppTheme) => {
+  const shared = sharedStyles(theme);
+  return {
+    ...shared,
+    card: { ...shared.card, gap: 12 },
+    errorBar: { ...shared.error, textAlign: 'center' as const, padding: 12, paddingBottom: 0 },
+    list: { paddingVertical: 4, paddingRight: 8, gap: 0 },
+    item: { paddingVertical: 10, gap: 12 },
+    itemRow: { flexDirection: 'row' as const, alignItems: 'center' as const },
+    fields: {
+      flexDirection: 'row' as const,
+      flexWrap: 'wrap' as const,
+      alignItems: 'center' as const,
+      gap: 8,
+    },
+  };
+};

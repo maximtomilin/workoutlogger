@@ -3,13 +3,15 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
+import LineIcon from '@/components/LineIcon';
+import { StyledButton } from '@/components/StyledButton';
+import ThemedSwitch from '@/components/ThemedSwitch';
 import {
   getFriendOverview,
   respondToFriendRequest,
@@ -25,7 +27,8 @@ import {
 } from '@/services/streakService';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useSettingsStore } from '@/state/useSettingsStore';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 
 const WEEK_DAYS = [
   { value: 1, label: 'Mon' },
@@ -43,7 +46,8 @@ export default function ProfileScreen() {
   const darkMode = useSettingsStore((state) => state.darkMode);
   const setDarkMode = useSettingsStore((state) => state.setDarkMode);
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
+  const tabBarSpace = useTabBarSpace();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [friendOverview, setFriendOverview] = useState<FriendOverview | null>(null);
@@ -215,21 +219,34 @@ export default function ProfileScreen() {
     }
   }
 
+  const shownName = displayName ?? user?.email ?? '';
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Profile & settings</Text>
-        <CollapsibleSection title="Account">
-          <Text style={styles.label}>Screen name</Text>
-          {loadingDisplayName ? (
-            <ActivityIndicator color={theme.accent} />
-          ) : (
-            <Text style={styles.email}>
-              {displayName ?? user?.email ?? 'Unknown account'}
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={[styles.title, styles.titleBlock]}>Profile</Text>
+
+        <View style={styles.person}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(shownName || '?').charAt(0).toUpperCase()}</Text>
+          </View>
+          <View style={styles.fill}>
+            <Text style={styles.personName} numberOfLines={1}>
+              {shownName}
             </Text>
-          )}
-          {user?.email && <Text style={styles.description}>{user.email}</Text>}
-          <View style={styles.addFriendRow}>
+            {streakSettings && (
+              <Text style={styles.note}>{streakSettings.streak_count} day streak</Text>
+            )}
+          </View>
+        </View>
+
+        <CollapsibleSection title="Account">
+          {user?.email && <Text style={styles.note}>Signed in as {user.email}</Text>}
+          <Text style={styles.label}>Screen name</Text>
+          <View style={styles.row}>
             <TextInput
               value={displayNameInput}
               onChangeText={(value) => {
@@ -238,43 +255,38 @@ export default function ProfileScreen() {
                 setDisplayNameMessage(null);
               }}
               placeholder="Choose a screen name"
-              placeholderTextColor="#888"
+              placeholderTextColor={theme.secondaryText}
               autoCapitalize="words"
               autoCorrect={false}
               maxLength={32}
-              style={styles.friendCodeInput}
+              style={styles.inlineInput}
               accessibilityLabel="Screen name"
             />
-            <Pressable
-              style={[styles.smallButton, savingDisplayName && styles.disabled]}
+            <StyledButton
+              label="Save"
               onPress={saveDisplayName}
-              disabled={savingDisplayName}
-              accessibilityRole="button"
-            >
-              <Text style={styles.smallButtonText}>
-                {savingDisplayName ? 'Saving…' : 'Save'}
-              </Text>
-            </Pressable>
+              isLoading={savingDisplayName}
+              disabled={loadingDisplayName}
+            />
           </View>
           {displayNameError && <Text style={styles.error}>{displayNameError}</Text>}
           {displayNameMessage && <Text style={styles.success}>{displayNameMessage}</Text>}
         </CollapsibleSection>
 
         <CollapsibleSection title="Weekly workout goal">
-          <Text style={styles.description}>
+          <Text style={styles.note}>
             Your streak increases for each day you complete a workout. If you miss a weekly goal,
             it resets when the next week begins.
           </Text>
           {streakSettings && (
-            <Text style={styles.streakSummary}>
-              Current streak: {streakSettings.streak_count} days · This week:{' '}
-              {streakSettings.workouts_this_week}/{streakSettings.weekly_goal}
+            <Text style={styles.label}>
+              {streakSettings.workouts_this_week} of {streakSettings.weekly_goal} this week
             </Text>
           )}
 
-          <View style={styles.goalModeRow}>
+          <View style={styles.options}>
             <Pressable
-              style={[styles.goalModeButton, goalMode === 'scheduled_days' && styles.goalModeSelected]}
+              style={[styles.option, goalMode === 'scheduled_days' && styles.optionSelected]}
               onPress={() => changeGoalMode('scheduled_days')}
               disabled={loadingStreak || savingStreak}
               accessibilityRole="radio"
@@ -282,15 +294,15 @@ export default function ProfileScreen() {
             >
               <Text
                 style={[
-                  styles.goalModeText,
-                  goalMode === 'scheduled_days' && styles.goalModeTextSelected,
+                  styles.optionText,
+                  goalMode === 'scheduled_days' && styles.optionTextSelected,
                 ]}
               >
                 Choose days
               </Text>
             </Pressable>
             <Pressable
-              style={[styles.goalModeButton, goalMode === 'weekly_target' && styles.goalModeSelected]}
+              style={[styles.option, goalMode === 'weekly_target' && styles.optionSelected]}
               onPress={() => changeGoalMode('weekly_target')}
               disabled={loadingStreak || savingStreak}
               accessibilityRole="radio"
@@ -298,8 +310,8 @@ export default function ProfileScreen() {
             >
               <Text
                 style={[
-                  styles.goalModeText,
-                  goalMode === 'weekly_target' && styles.goalModeTextSelected,
+                  styles.optionText,
+                  goalMode === 'weekly_target' && styles.optionTextSelected,
                 ]}
               >
                 Weekly target
@@ -309,41 +321,41 @@ export default function ProfileScreen() {
 
           {goalMode === 'scheduled_days' ? (
             <>
-              <Text style={styles.description}>
+              <Text style={styles.note}>
                 Pick your usual days. Workouts on other days still count toward the goal.
               </Text>
-              <View style={styles.weekDaysRow}>
+              <View style={styles.options}>
                 {WEEK_DAYS.map((day) => {
                   const selected = selectedDays.includes(day.value);
                   return (
                     <Pressable
                       key={day.value}
-                      style={[styles.dayButton, selected && styles.dayButtonSelected]}
+                      style={[styles.option, selected && styles.optionSelected]}
                       onPress={() => toggleDay(day.value)}
                       disabled={loadingStreak || savingStreak}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: selected }}
                       accessibilityLabel={day.label}
                     >
-                      <Text style={[styles.dayButtonText, selected && styles.dayButtonTextSelected]}>
+                      <Text style={[styles.optionText, selected && styles.optionTextSelected]}>
                         {day.label}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
-              <Text style={styles.description}>
+              <Text style={styles.note}>
                 Weekly goal: {selectedDays.length} {selectedDays.length === 1 ? 'workout' : 'workouts'}
               </Text>
             </>
           ) : (
             <>
-              <Text style={styles.description}>How many times per week?</Text>
-              <View style={styles.weeklyGoalRow}>
+              <Text style={styles.note}>How many times per week?</Text>
+              <View style={styles.options}>
                 {[1, 2, 3, 4, 5, 6, 7].map((count) => (
                   <Pressable
                     key={count}
-                    style={[styles.goalCountButton, weeklyGoal === count && styles.dayButtonSelected]}
+                    style={[styles.option, weeklyGoal === count && styles.optionSelected]}
                     onPress={() => {
                       setWeeklyGoal(count);
                       setStreakError(null);
@@ -356,8 +368,8 @@ export default function ProfileScreen() {
                   >
                     <Text
                       style={[
-                        styles.dayButtonText,
-                        weeklyGoal === count && styles.dayButtonTextSelected,
+                        styles.optionText,
+                        weeklyGoal === count && styles.optionTextSelected,
                       ]}
                     >
                       {count}
@@ -368,18 +380,12 @@ export default function ProfileScreen() {
             </>
           )}
 
-          <Pressable
-            style={[styles.saveGoalButton, (loadingStreak || savingStreak) && styles.disabled]}
+          <StyledButton
+            label="Save weekly goal"
             onPress={saveGoal}
-            disabled={loadingStreak || savingStreak}
-            accessibilityRole="button"
-          >
-            {savingStreak ? (
-              <ActivityIndicator color={theme.primaryText} />
-            ) : (
-              <Text style={styles.saveGoalText}>Save weekly goal</Text>
-            )}
-          </Pressable>
+            isLoading={savingStreak}
+            disabled={loadingStreak}
+          />
           {streakError && <Text style={styles.error}>{streakError}</Text>}
           {streakMessage && <Text style={styles.success}>{streakMessage}</Text>}
         </CollapsibleSection>
@@ -388,24 +394,24 @@ export default function ProfileScreen() {
           title="Friends"
           onExpand={() => setFriendView('list')}
         >
-          <View style={styles.goalModeRow}>
+          <View style={styles.options}>
             <Pressable
-              style={[styles.goalModeButton, friendView === 'find' && styles.goalModeSelected]}
+              style={[styles.option, friendView === 'find' && styles.optionSelected]}
               onPress={() => setFriendView('find')}
               accessibilityRole="radio"
               accessibilityState={{ selected: friendView === 'find' }}
             >
-              <Text style={[styles.goalModeText, friendView === 'find' && styles.goalModeTextSelected]}>
+              <Text style={[styles.optionText, friendView === 'find' && styles.optionTextSelected]}>
                 Find by code
               </Text>
             </Pressable>
             <Pressable
-              style={[styles.goalModeButton, friendView === 'list' && styles.goalModeSelected]}
+              style={[styles.option, friendView === 'list' && styles.optionSelected]}
               onPress={() => setFriendView('list')}
               accessibilityRole="radio"
               accessibilityState={{ selected: friendView === 'list' }}
             >
-              <Text style={[styles.goalModeText, friendView === 'list' && styles.goalModeTextSelected]}>
+              <Text style={[styles.optionText, friendView === 'list' && styles.optionTextSelected]}>
                 Friend list
               </Text>
             </Pressable>
@@ -415,146 +421,108 @@ export default function ProfileScreen() {
             <>
               <Text style={styles.label}>Your friend code</Text>
               {loadingFriends && !friendOverview ? (
-                <ActivityIndicator color={theme.accent} />
+                <ActivityIndicator color={theme.text} />
               ) : (
                 <Text style={styles.friendCode}>
                   {friendOverview?.friendCode ?? 'Unavailable'}
                 </Text>
               )}
-              <Text style={styles.description}>Share this code so others can add you.</Text>
+              <Text style={styles.note}>Share this code so others can add you.</Text>
 
-              <View style={styles.addFriendRow}>
+              <View style={styles.row}>
                 <TextInput
                   value={friendCodeInput}
                   onChangeText={setFriendCodeInput}
                   placeholder="Enter a friend code"
-                  placeholderTextColor="#888"
+                  placeholderTextColor={theme.secondaryText}
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  style={styles.friendCodeInput}
+                  style={styles.inlineInput}
                   accessibilityLabel="Friend code"
                 />
-                <Pressable
-                  style={[
-                    styles.smallButton,
-                    (!friendCodeInput.trim() || friendAction !== null) && styles.disabled,
-                  ]}
+                <StyledButton
+                  label="Add"
                   onPress={submitFriendRequest}
+                  isLoading={friendAction === 'send'}
                   disabled={!friendCodeInput.trim() || friendAction !== null}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.smallButtonText}>
-                    {friendAction === 'send' ? 'Sending…' : 'Add'}
-                  </Text>
-                </Pressable>
+                />
               </View>
             </>
           ) : (
             <>
-              <Text style={styles.subheading}>Friend requests</Text>
+              <Text style={styles.label}>Friend requests</Text>
               {!loadingFriends && friendOverview?.requests.length === 0 && (
-                <Text style={styles.description}>No pending friend requests.</Text>
+                <Text style={styles.note}>No pending friend requests.</Text>
               )}
               {friendOverview?.requests.map((request) => (
                 <View key={request.request_id} style={styles.friendRow}>
-                  <View style={styles.friendInfo}>
-                    <Text style={styles.friendEmail}>{request.display_name}</Text>
-                    <Text style={styles.description}>
+                  <View style={styles.fill}>
+                    <Text style={styles.itemTitle}>{request.display_name}</Text>
+                    <Text style={styles.note}>
                       {request.direction === 'incoming'
                         ? `Code: ${request.friend_code}`
                         : 'Request sent'}
                     </Text>
                   </View>
                   {request.direction === 'incoming' ? (
-                    <View style={styles.requestActions}>
-                      <Pressable
+                    <View style={styles.actions}>
+                      <StyledButton
+                        label="Accept"
                         style={styles.smallButton}
                         onPress={() => handleFriendRequest(request.request_id, true)}
                         disabled={friendAction !== null}
-                        accessibilityRole="button"
-                      >
-                        <Text style={styles.smallButtonText}>Accept</Text>
-                      </Pressable>
-                      <Pressable
-                        style={styles.secondaryButton}
+                      />
+                      <StyledButton
+                        label="Decline"
+                        variant="secondary"
+                        style={styles.smallButton}
                         onPress={() => handleFriendRequest(request.request_id, false)}
                         disabled={friendAction !== null}
-                        accessibilityRole="button"
-                      >
-                        <Text style={styles.secondaryButtonText}>Decline</Text>
-                      </Pressable>
+                      />
                     </View>
                   ) : null}
                 </View>
               ))}
 
-              <Text style={styles.subheading}>Your friends</Text>
+              <Text style={styles.label}>Your friends</Text>
               {!loadingFriends && friendOverview?.friends.length === 0 && (
-                <Text style={styles.description}>Your accepted friends will appear here.</Text>
+                <Text style={styles.note}>Your accepted friends will appear here.</Text>
               )}
               {friendOverview?.friends.map((friend) => (
                 <View key={friend.user_id} style={styles.friendRow}>
-                  <View style={styles.friendInfo}>
-                    <Text style={styles.friendEmail}>{friend.display_name}</Text>
-                    <Text style={styles.description}>Code: {friend.friend_code}</Text>
+                  <View style={styles.fill}>
+                    <Text style={styles.itemTitle}>{friend.display_name}</Text>
+                    <Text style={styles.note}>Code: {friend.friend_code}</Text>
                   </View>
                   <View style={styles.friendStreak}>
-                    <Text style={styles.friendStreakText}>
+                    <Text style={styles.itemTitle}>
                       {friend.streak_count}
-                      {friend.streak_count >= 5 ? ' 🔥' : ''}
                     </Text>
-                    <Text style={styles.friendStreakLabel}>day streak</Text>
+                    <Text style={styles.note}>day streak</Text>
                   </View>
                 </View>
               ))}
-              <Pressable
-                style={styles.refreshButton}
+              <StyledButton
+                label="Refresh friends"
+                variant="secondary"
                 onPress={() => void loadFriendOverview()}
-                disabled={loadingFriends || friendAction !== null}
-                accessibilityRole="button"
-              >
-                <Text style={styles.refreshText}>
-                  {loadingFriends ? 'Refreshing…' : 'Refresh friends'}
-                </Text>
-              </Pressable>
+                isLoading={loadingFriends}
+                disabled={friendAction !== null}
+              />
             </>
           )}
           {friendError && <Text style={styles.error}>{friendError}</Text>}
           {friendMessage && <Text style={styles.success}>{friendMessage}</Text>}
         </CollapsibleSection>
 
-        <CollapsibleSection title="Appearance">
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Text style={styles.settingTitle}>Dark mode</Text>
-              <Text style={styles.description}>Use a darker appearance throughout the app.</Text>
-            </View>
-            <Switch
-              value={darkMode}
-              onValueChange={setDarkMode}
-              trackColor={{ false: '#BDBDBD', true: theme.accent }}
-              thumbColor={darkMode ? '#FFFFFF' : '#F4F4F4'}
-              accessibilityLabel="Dark mode"
-              accessibilityRole="switch"
-              accessibilityState={{ checked: darkMode }}
-            />
-          </View>
-        </CollapsibleSection>
+        <View style={[styles.card, styles.settingRow]}>
+          <Text style={styles.itemTitle}>Dark mode</Text>
+          <ThemedSwitch value={darkMode} onValueChange={setDarkMode} label="Dark mode" />
+        </View>
 
         {error && <Text style={styles.error}>{error}</Text>}
 
-        <Pressable
-          style={[styles.signOutButton, signingOut && styles.disabled]}
-          onPress={signOut}
-          disabled={signingOut}
-          accessibilityRole="button"
-        >
-          {signingOut ? (
-            <ActivityIndicator color={theme.primaryText} />
-          ) : (
-            <Text style={styles.signOutText}>Sign out</Text>
-          )}
-        </Pressable>
+        <StyledButton label="Sign out" variant="secondary" onPress={signOut} isLoading={signingOut} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -570,7 +538,8 @@ function CollapsibleSection({
   onExpand?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const styles = useAppStyles(baseStyles);
+  const theme = useAppTheme();
+  const styles = useAppStyles(makeStyles);
 
   function toggleExpanded() {
     const nextExpanded = !expanded;
@@ -586,150 +555,82 @@ function CollapsibleSection({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
       >
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <Text style={styles.sectionChevron}>{expanded ? '▼' : '▶'}</Text>
+        <Text style={styles.itemTitle}>{title}</Text>
+        <View style={expanded && styles.flipped}>
+          <LineIcon name="down" color={theme.secondaryText} />
+        </View>
       </Pressable>
       {expanded && <View style={styles.sectionContent}>{children}</View>}
     </View>
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
-  },
-  content: {
-    padding: 20,
-    gap: 16,
-  },
-  title: { fontSize: 28, fontWeight: '700' },
-  card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3' },
-  sectionHeader: {
-    minHeight: 28,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionChevron: { fontSize: 14, color: '#666' },
-  sectionContent: { gap: 6, marginTop: 10 },
-  label: { color: '#666', fontSize: 13 },
-  email: { fontSize: 16, fontWeight: '600' },
-  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  settingInfo: { flex: 1, gap: 4 },
-  settingTitle: { fontSize: 16, fontWeight: '600' },
-  description: { color: '#666', fontSize: 13, lineHeight: 18 },
-  error: { color: '#c00' },
-  success: { color: '#16803c', fontSize: 14 },
-  sectionTitle: { fontSize: 19, fontWeight: '700' },
-  streakSummary: { fontSize: 14, fontWeight: '600' },
-  goalModeRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
-  goalModeButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 9,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#bbb',
-    backgroundColor: '#fff',
-  },
-  goalModeSelected: { backgroundColor: '#111', borderColor: '#111' },
-  goalModeText: { color: '#333', fontSize: 13, fontWeight: '600' },
-  goalModeTextSelected: { color: '#fff' },
-  weekDaysRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
-  dayButton: {
-    flex: 1,
-    minWidth: 0,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#bbb',
-    backgroundColor: '#fff',
-  },
-  dayButtonSelected: { backgroundColor: '#111', borderColor: '#111' },
-  dayButtonText: { color: '#333', fontSize: 12, fontWeight: '600' },
-  dayButtonTextSelected: { color: '#fff' },
-  weeklyGoalRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  goalCountButton: {
-    flex: 1,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#bbb',
-    backgroundColor: '#fff',
-  },
-  saveGoalButton: {
-    backgroundColor: '#111',
-    minHeight: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  saveGoalText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  friendCode: { fontSize: 22, fontWeight: '700', letterSpacing: 2 },
-  addFriendRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  friendCodeInput: {
-    flex: 1,
-    minWidth: 0,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: '#111',
-    backgroundColor: '#fff',
-  },
-  smallButton: {
-    backgroundColor: '#111',
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  smallButtonText: { color: '#fff', fontSize: 13, fontWeight: '600' },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: '#bbb',
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButtonText: { color: '#333', fontSize: 13, fontWeight: '600' },
-  subheading: { fontSize: 15, fontWeight: '600', marginTop: 10 },
-  friendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#ddd',
-  },
-  friendInfo: { flex: 1, gap: 3 },
-  friendEmail: { fontSize: 14, fontWeight: '600' },
-  friendStreak: { alignItems: 'center', minWidth: 74 },
-  friendStreakText: { fontSize: 16, fontWeight: '700' },
-  friendStreakLabel: { color: '#666', fontSize: 11 },
-  requestActions: { flexDirection: 'row', gap: 6 },
-  refreshButton: { alignSelf: 'flex-start', paddingVertical: 4 },
-  refreshText: { color: '#0A84FF', fontSize: 14, fontWeight: '600' },
-  signOutButton: {
-    backgroundColor: '#111',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  signOutText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  disabled: { opacity: 0.5 },
-});
+const makeStyles = (theme: AppTheme) => {
+  const shared = sharedStyles(theme);
+  return {
+    ...shared,
+    card: { ...shared.card, paddingVertical: 0 },
+    person: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 16,
+      paddingHorizontal: 4,
+      paddingBottom: 4,
+    },
+    avatar: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      backgroundColor: theme.primary,
+    },
+    avatarText: { fontFamily: font.semibold, fontSize: 26, lineHeight: 38, color: theme.primaryText },
+    personName: { fontFamily: font.semibold, fontSize: 20, lineHeight: 28, color: theme.text },
+    sectionHeader: {
+      minHeight: 60,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+    },
+    flipped: { transform: [{ rotate: '180deg' }] },
+    sectionContent: { gap: 14, paddingBottom: 20 },
+    settingRow: {
+      minHeight: 60,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+    },
+    inlineInput: { ...shared.input, flex: 1, minWidth: 0 },
+    options: { flexDirection: 'row' as const, gap: 6 },
+    option: {
+      flex: 1,
+      minWidth: 0,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      backgroundColor: theme.field,
+    },
+    optionSelected: { backgroundColor: theme.primary },
+    optionText: { fontFamily: font.semibold, fontSize: 13, lineHeight: 20, color: theme.text },
+    optionTextSelected: { color: theme.primaryText },
+    friendCode: {
+      fontFamily: font.semibold,
+      fontSize: 24,
+      lineHeight: 34,
+      letterSpacing: 2,
+      color: theme.text,
+    },
+    friendRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 10,
+      paddingVertical: 10,
+      ...shared.divider,
+    },
+    friendStreak: { alignItems: 'flex-end' as const },
+    actions: { flexDirection: 'row' as const, gap: 6 },
+    smallButton: { paddingHorizontal: 14 },
+  };
+};

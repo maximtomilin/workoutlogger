@@ -7,7 +7,9 @@ export type ExportedExercise = {
 };
 export type WorkoutExport = {
   id: string; // session id
+  workoutId: string | null; // null when the workout was deleted or temporary
   workoutName: string;
+  workoutColor: string | null;
   startedAt: string;
   completedAt: string;
   durationMin: number;
@@ -28,8 +30,9 @@ export type RawSession = {
   id: string;
   started_at: string;
   completed_at: string;
+  workout_id: string | null;
   workout_name: string | null;
-  workout: { name: string } | null;
+  workout: { name: string; color: string | null } | null;
   logged_sets: RawSet[];
 };
 
@@ -63,6 +66,8 @@ export function buildExport(session: RawSession): WorkoutExport {
   const durationMs = new Date(session.completed_at).getTime() - new Date(session.started_at).getTime();
   return {
     id: session.id,
+    workoutId: session.workout_id,
+    workoutColor: session.workout?.color ?? null,
     workoutName: session.workout_name ?? session.workout?.name ?? 'Workout',
     startedAt: session.started_at,
     completedAt: session.completed_at,

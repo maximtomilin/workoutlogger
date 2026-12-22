@@ -4,7 +4,7 @@ name: Android test APK
 # key, so it is for testing only and can't be updated by a later release build.
 on:
   push:
-    branches: [android-offline]
+    branches: [main, android-offline]
   workflow_dispatch:
 
 permissions:

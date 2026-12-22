@@ -4,16 +4,18 @@ import {
   FlatList,
   Modal,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import MusclePicker from '@/components/MusclePicker';
+import { StyledButton } from '@/components/StyledButton';
 import { createExercise, getExercises } from '@/services/exerciseService';
 import { MUSCLES } from '@/types/muscles';
 import type { Exercise } from '@/types';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 
 type Props = {
   visible: boolean;
@@ -36,7 +38,7 @@ export default function ExercisePicker({
   allowCreate = true,
 }: Props) {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -91,24 +93,24 @@ export default function ExercisePicker({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.backdrop}>
+        <View style={styles.screen}>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>{title}</Text>
-          <Pressable onPress={onClose}>
-            <Text style={styles.done}>Done</Text>
-          </Pressable>
+          <StyledButton label="Done" onPress={onClose} />
         </View>
 
         <View style={styles.content}>
           <TextInput
             style={styles.input}
             placeholder="Search exercises"
+            placeholderTextColor={theme.secondaryText}
             value={search}
             onChangeText={setSearch}
           />
 
           {loading ? (
-            <ActivityIndicator style={styles.spacer} color={theme.accent} />
+            <ActivityIndicator style={styles.spinner} color={theme.text} />
           ) : (
             <FlatList
               data={filtered}
@@ -116,16 +118,16 @@ export default function ExercisePicker({
               style={styles.list}
               keyboardShouldPersistTaps="handled"
               ListEmptyComponent={<Text style={styles.empty}>No matching exercises.</Text>}
-              renderItem={({ item }) => {
+              renderItem={({ item, index }) => {
                 const picked = pickedIds.includes(item.id);
                 return (
                   <Pressable
-                    style={[styles.row, picked && styles.disabled]}
+                    style={[styles.exercise, index > 0 && styles.divider, picked && styles.disabled]}
                     onPress={() => pick(item)}
                     disabled={picked}
                   >
-                    <Text style={styles.exerciseName}>{item.name}</Text>
-                    <Text style={styles.exerciseMuscle}>
+                    <Text style={[styles.itemTitle, styles.fill]}>{item.name}</Text>
+                    <Text style={styles.note}>
                       {picked ? 'Added' : item.muscle_target}
                     </Text>
                   </Pressable>
@@ -135,90 +137,52 @@ export default function ExercisePicker({
           )}
 
           {allowCreate && (
-            <>
-              <Text style={styles.label}>Or create a new exercise</Text>
+            <View style={styles.newExercise}>
+              <Text style={styles.label}>Or create a new one</Text>
               <TextInput
-                style={styles.input}
+                style={styles.nameInput}
                 placeholder="Name, e.g. Preacher curl"
+                placeholderTextColor={theme.secondaryText}
                 value={newName}
                 onChangeText={setNewName}
               />
-              <View style={styles.chips}>
-                {MUSCLES.map((m) => (
-                  <Pressable
-                    key={m}
-                    style={[styles.chip, newMuscle === m && styles.chipActive]}
-                    onPress={() => setNewMuscle(m)}
-                  >
-                    <Text style={newMuscle === m ? styles.chipTextActive : styles.chipText}>
-                      {m}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Pressable style={styles.secondaryButton} onPress={create}>
-                <Text style={styles.secondaryButtonText}>Create & add</Text>
-              </Pressable>
-            </>
+              <MusclePicker muscles={MUSCLES} value={newMuscle} onChange={setNewMuscle} />
+              <StyledButton label="Create and add" variant="secondary" onPress={create} />
+            </View>
           )}
           {error && <Text style={styles.error}>{error}</Text>}
+        </View>
         </View>
       </SafeAreaView>
     </Modal>
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  content: { padding: 20, gap: 12 },
-  label: { fontSize: 14, fontWeight: '600', color: '#444', marginTop: 8 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 16,
-  },
-  empty: { color: '#888' },
-  error: { color: '#444' },
-  spacer: { marginVertical: 20 },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
-  modalTitle: { fontSize: 22, fontWeight: '700' },
-  done: { fontSize: 16, fontWeight: '600', color: '#111' },
-  list: { maxHeight: 220 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ddd',
-  },
-  exerciseName: { fontSize: 16, fontWeight: '600' },
-  exerciseMuscle: { color: '#666' },
-  disabled: { opacity: 0.5 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#ccc',
-  },
-  chipActive: { backgroundColor: '#111', borderColor: '#111' },
-  chipText: { color: '#333' },
-  chipTextActive: { color: '#fff' },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: '#111',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: { fontSize: 16, fontWeight: '600' },
-});
+const makeStyles = (theme: AppTheme) => {
+  const shared = sharedStyles(theme);
+  return {
+    ...shared,
+    backdrop: { flex: 1, backgroundColor: theme.background },
+    input: { ...shared.input, backgroundColor: theme.card },
+    nameInput: shared.input,
+    newExercise: { ...shared.card, padding: 18, gap: 12 },
+    modalHeader: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      paddingLeft: 20,
+      paddingRight: 16,
+      paddingTop: 12,
+    },
+    modalTitle: { ...shared.title, fontSize: 24, lineHeight: 34 },
+    list: { maxHeight: 240, borderRadius: 24, paddingHorizontal: 18, backgroundColor: theme.card },
+    exercise: {
+      minHeight: 52,
+      paddingVertical: 8,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: 12,
+    },
+  };
+};

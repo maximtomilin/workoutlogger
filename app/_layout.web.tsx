@@ -2,10 +2,12 @@ import { useEffect } from 'react';
 import Head from 'expo-router/head';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthNavigator } from '@/components/AuthNavigator';
-import { useSettingsStore } from '@/state/useSettingsStore';
+import { useAppFonts } from '@/theme/useAppFonts';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 export default function RootLayout() {
-  const darkMode = useSettingsStore((state) => state.darkMode);
+  const theme = useAppTheme();
+  useAppFonts(); // the browser shows a fallback font until they are in
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -19,7 +21,7 @@ export default function RootLayout() {
       <Head>
         <title>Workout Logger</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content={darkMode ? '#0D0D0D' : '#FFFFFF'} />
+        <meta name="theme-color" content={theme.background} />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </Head>

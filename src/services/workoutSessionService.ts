@@ -54,6 +54,16 @@ export async function getSessionHistory(workoutId?: string): Promise<WorkoutSess
   return data;
 }
 
+export async function getSessionsCompletedSince(since: Date): Promise<WorkoutSession[]> {
+  const { data, error } = await supabase
+    .from('workout_sessions')
+    .select('*')
+    .gte('completed_at', since.toISOString())
+    .order('completed_at', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
 export async function getLastCompletedAt(workoutId: string): Promise<string | null> {
   const { data, error } = await supabase
     .from('workout_sessions')

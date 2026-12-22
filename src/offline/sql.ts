@@ -73,6 +73,7 @@ const MIGRATIONS = [
     primary key (session_id, workout_exercise_id)
   );
   `,
+  `alter table workouts add column color text;`,
 ];
 
 export async function migrate(sql: Sql): Promise<void> {

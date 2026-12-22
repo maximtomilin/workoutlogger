@@ -1,16 +1,22 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
+import LineIcon from '@/components/LineIcon';
+import { StyledButton } from '@/components/StyledButton';
 import { exportText } from '@/services/exportActions';
 import { getWorkoutExports, type WorkoutExport } from '@/services/exportService';
 import { deleteSession } from '@/services/workoutSessionService';
 import { useSyncStatus } from '@/offline/syncStatus';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { getWorkoutColor } from '@/theme/workoutColors';
 
 export default function HistoryScreen() {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
+  const tabBarSpace = useTabBarSpace();
   const dataVersion = useSyncStatus((state) => state.dataVersion);
   const [sessions, setSessions] = useState<WorkoutExport[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,176 +77,142 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <Text style={styles.title}>History</Text>
-      <Text style={styles.subtitle}>Your completed workouts</Text>
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      {loading ? (
-        <ActivityIndicator style={styles.center} color={theme.accent} />
-      ) : (
-        <FlatList
-          data={sessions}
-          keyExtractor={(item) => item.id}
-          extraData={[expandedId, confirmId, removingId]}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <FlatList
+        data={sessions}
+        keyExtractor={(item) => item.id}
+        extraData={[expandedId, confirmId, removingId]}
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
+        ListHeaderComponent={
+          <View style={styles.titleBlock}>
+            <Text style={styles.title}>History</Text>
+            <Text style={styles.note}>Your completed workouts</Text>
+            {error && <Text style={styles.error}>{error}</Text>}
+          </View>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator style={styles.spinner} color={theme.text} />
+          ) : error ? undefined : (
             <Text style={styles.empty}>No completed workouts yet. Finish one and it shows up here.</Text>
-          }
-          renderItem={({ item }) => {
-            const expanded = expandedId === item.id;
-            const removing = removingId === item.id;
-            const setCount = item.exercises.reduce((n, e) => n + e.sets.length, 0);
-            return (
-              <View style={styles.card}>
-                <Pressable onPress={() => toggle(item.id)}>
-                  <View style={styles.cardHeader}>
-                    <Text style={styles.cardTitle}>{item.workoutName}</Text>
-                    <Text style={styles.chevron}>{expanded ? '▲' : '▼'}</Text>
-                  </View>
-                  <Text style={styles.cardDate}>
-                    {new Date(item.completedAt).toLocaleDateString(undefined, {
-                      weekday: 'short',
+          )
+        }
+        renderItem={({ item }) => {
+          const expanded = expandedId === item.id;
+          const removing = removingId === item.id;
+          const setCount = item.exercises.reduce((n, e) => n + e.sets.length, 0);
+          const date = new Date(item.completedAt);
+          const color = getWorkoutColor(item.workoutColor, item.workoutId ?? item.workoutName);
+          return (
+            <View style={styles.session}>
+              <Pressable
+                style={styles.sessionHeader}
+                onPress={() => toggle(item.id)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+              >
+                <View style={[styles.date, { backgroundColor: color.fill }]}>
+                  <Text style={styles.day}>{date.getDate()}</Text>
+                  <Text style={styles.month}>
+                    {date.toLocaleDateString(undefined, { month: 'short' })}
+                  </Text>
+                </View>
+                <View style={styles.fill}>
+                  <Text style={styles.itemTitle}>{item.workoutName}</Text>
+                  <Text style={styles.note}>
+                    {item.durationMin} min, {setCount} {setCount === 1 ? 'set' : 'sets'},{' '}
+                    {item.totalVolume.toLocaleString()} kg
+                  </Text>
+                  {item.notSynced && <Text style={styles.note}>Not synced yet</Text>}
+                </View>
+                <View style={expanded && styles.flipped}>
+                  <LineIcon name="down" color={theme.secondaryText} />
+                </View>
+              </Pressable>
+
+              {expanded && (
+                <View style={styles.details}>
+                  <Text style={styles.note}>
+                    {date.toLocaleDateString(undefined, {
+                      weekday: 'long',
                       day: 'numeric',
-                      month: 'short',
+                      month: 'long',
                       year: 'numeric',
                     })}
                   </Text>
-                  <Text style={styles.cardStats}>
-                    {item.durationMin} min · {setCount} {setCount === 1 ? 'set' : 'sets'} ·{' '}
-                    {item.totalVolume} kg
-                  </Text>
-                  {item.notSynced && <Text style={styles.notSynced}>Not synced yet</Text>}
-                </Pressable>
-
-                {expanded && (
-                  <View style={styles.details}>
-                    {item.exercises.length === 0 && (
-                      <Text style={styles.empty}>No sets were logged.</Text>
-                    )}
-                    {item.exercises.map((ex) => (
-                      <View key={ex.name} style={styles.exercise}>
-                        <Text style={styles.exerciseName}>{ex.name}</Text>
-                        {ex.sets.map((s) => (
-                          <Text key={s.setNumber} style={styles.setLine}>
-                            Set {s.setNumber}:{' '}
-                            {s.weightKg > 0 ? `${s.reps} x ${s.weightKg} kg` : `${s.reps} reps`}
-                          </Text>
-                        ))}
-                      </View>
-                    ))}
-
-                    {confirmId === item.id ? (
-                      <View style={styles.confirmBox}>
-                        <Text style={styles.confirmText}>
-                          Remove this workout from your history? This can't be undone.
+                  {item.exercises.length === 0 && <Text style={styles.note}>No sets were logged.</Text>}
+                  {item.exercises.map((ex) => (
+                    <View key={ex.name}>
+                      <Text style={styles.label}>{ex.name}</Text>
+                      {ex.sets.map((s) => (
+                        <Text key={s.setNumber} style={styles.note}>
+                          Set {s.setNumber}:{' '}
+                          {s.weightKg > 0 ? `${s.reps} x ${s.weightKg} kg` : `${s.reps} reps`}
                         </Text>
-                        <View style={styles.actionRow}>
-                          <Pressable
-                            style={styles.cancelButton}
-                            onPress={() => setConfirmId(null)}
-                            disabled={removing}
-                          >
-                            <Text style={styles.cancelText}>Cancel</Text>
-                          </Pressable>
-                          <Pressable
-                            style={[styles.removeButton, removing && styles.disabled]}
-                            onPress={() => removeSession(item.id)}
-                            disabled={removing}
-                          >
-                            {removing ? (
-                              <ActivityIndicator color="#fff" />
-                            ) : (
-                              <Text style={styles.removeText}>Yes, remove</Text>
-                            )}
-                          </Pressable>
-                        </View>
+                      ))}
+                    </View>
+                  ))}
+
+                  {confirmId === item.id ? (
+                    <>
+                      <Text style={styles.body}>
+                        Remove this workout from your history? This can't be undone.
+                      </Text>
+                      <View style={styles.row}>
+                        <StyledButton
+                          label="Cancel"
+                          variant="secondary"
+                          style={styles.fill}
+                          onPress={() => setConfirmId(null)}
+                          disabled={removing}
+                        />
+                        <StyledButton
+                          label="Yes, remove"
+                          color={theme.dangerFill}
+                          style={styles.fill}
+                          onPress={() => removeSession(item.id)}
+                          isLoading={removing}
+                        />
                       </View>
-                    ) : (
-                      <View style={styles.actionRow}>
-                        <Pressable style={styles.exportButton} onPress={() => exportSession(item)}>
-                          <Text style={styles.exportButtonText}>Export (.txt)</Text>
-                        </Pressable>
-                        <Pressable style={styles.removeOutline} onPress={() => setConfirmId(item.id)}>
-                          <Text style={styles.removeOutlineText}>Remove</Text>
-                        </Pressable>
-                      </View>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          }}
-        />
-      )}
+                    </>
+                  ) : (
+                    <View style={styles.row}>
+                      <StyledButton
+                        label="Export"
+                        variant="secondary"
+                        style={styles.fill}
+                        onPress={() => exportSession(item)}
+                      />
+                      <StyledButton
+                        label="Remove"
+                        variant="danger"
+                        style={styles.fill}
+                        onPress={() => setConfirmId(item.id)}
+                      />
+                    </View>
+                  )}
+                </View>
+              )}
+            </View>
+          );
+        }}
+      />
     </SafeAreaView>
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#fff',
-    width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
+const makeStyles = (theme: AppTheme) => ({
+  ...sharedStyles(theme),
+  session: { paddingLeft: 14, paddingRight: 20, borderRadius: 24, backgroundColor: theme.card },
+  sessionHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 16,
+    paddingVertical: 16,
   },
-  title: { fontSize: 28, fontWeight: '700' },
-  subtitle: { color: '#666', marginTop: 2, marginBottom: 16 },
-  center: { marginTop: 40 },
-  list: { gap: 12, paddingBottom: 20 },
-  empty: { textAlign: 'center', color: '#888', marginTop: 20 },
-  error: { color: '#444', marginBottom: 12 },
-  card: { padding: 16, borderRadius: 12, backgroundColor: '#f3f3f3' },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { fontSize: 18, fontWeight: '600' },
-  chevron: { color: '#888', fontSize: 12 },
-  cardDate: { color: '#444', marginTop: 4 },
-  cardStats: { color: '#666', marginTop: 2 },
-  notSynced: { color: '#666', marginTop: 6, fontSize: 12, fontWeight: '600' },
-  details: { marginTop: 14, gap: 12, borderTopWidth: 1, borderTopColor: '#ddd', paddingTop: 14 },
-  exercise: { gap: 2 },
-  exerciseName: { fontWeight: '600', marginBottom: 2 },
-  setLine: { color: '#444' },
-  actionRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
-  exportButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#111',
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  exportButtonText: { fontWeight: '600' },
-  removeOutline: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#444',
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  removeOutlineText: { color: '#444', fontWeight: '600' },
-  confirmBox: { gap: 10 },
-  confirmText: { color: '#444' },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    alignItems: 'center',
-  },
-  cancelText: { fontWeight: '600' },
-  removeButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#444',
-    alignItems: 'center',
-  },
-  removeText: { color: '#fff', fontWeight: '600' },
-  disabled: { opacity: 0.5 },
+  date: { width: 52, height: 56, paddingTop: 6, borderRadius: 16, alignItems: 'center' as const },
+  day: { fontFamily: font.semibold, fontSize: 22, lineHeight: 27, color: '#FFFFFF' },
+  month: { fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: '#FFFFFF' },
+  flipped: { transform: [{ rotate: '180deg' }] },
+  details: { gap: 14, paddingLeft: 6, paddingBottom: 20 },
 });

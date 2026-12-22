@@ -24,14 +24,19 @@ export type Workout = {
   is_temporary?: boolean;
   rest_timer_enabled?: boolean;
   rest_timer_seconds?: number;
+  color?: string | null;
 };
 export type NewWorkout = {
   name: string;
+  color?: string | null;
   is_temporary?: boolean;
   rest_timer_enabled?: boolean;
   rest_timer_seconds?: number;
 };
  
+// Planned sets for an exercise that was saved without a number
+export const DEFAULT_TARGET_SETS = 3;
+
 export type WorkoutExercise = {
   id: string;
   workout_id: string;

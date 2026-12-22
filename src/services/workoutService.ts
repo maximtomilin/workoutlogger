@@ -1,9 +1,11 @@
 import { supabase } from '../lib/supabase';
-import type { NewWorkout, Workout } from './../types';
+import { DEFAULT_TARGET_SETS, type NewWorkout, type Workout } from './../types';
 
 export type WorkoutWithLastCompleted = Workout & {
   last_completed: string | null;
   has_active_session: boolean;
+  exercise_count: number;
+  set_count: number;
 };
 
 export async function getWorkouts(): Promise<Workout[]> {
@@ -20,7 +22,7 @@ export async function getWorkouts(): Promise<Workout[]> {
 export async function getWorkoutsWithLastCompleted(): Promise<WorkoutWithLastCompleted[]> {
   const { data, error } = await supabase
     .from('workouts')
-    .select('*, workout_sessions(completed_at)')
+    .select('*, workout_sessions(completed_at), workout_exercises(target_sets)')
     .order('name');
   if (error) throw error;
 
@@ -32,12 +34,18 @@ export async function getWorkoutsWithLastCompleted(): Promise<WorkoutWithLastCom
           (session: { completed_at: string | null }) => !session.completed_at
         )
     )
-    .map(({ workout_sessions, ...workout }: any) => {
+    .map(({ workout_sessions, workout_exercises, ...workout }: any) => {
       const dates: string[] = workout_sessions
         .map((s: { completed_at: string | null }) => s.completed_at)
         .filter(Boolean);
       return {
         ...workout,
+        exercise_count: workout_exercises.length,
+        set_count: workout_exercises.reduce(
+          (total: number, e: { target_sets: number | null }) =>
+            total + (e.target_sets ?? DEFAULT_TARGET_SETS),
+          0
+        ),
         last_completed: dates.sort().at(-1) ?? null,
         has_active_session: workout_sessions.some(
           (s: { completed_at: string | null }) => s.completed_at === null

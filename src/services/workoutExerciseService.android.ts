@@ -16,6 +16,12 @@ export async function getWorkoutExercises(
   return (await getStore()).getWorkoutExercises(workoutId);
 }
 
+export type ExerciseWorkout = { exercise_id: string; workout_id: string; color: string | null };
+
+export async function getExerciseWorkouts(): Promise<ExerciseWorkout[]> {
+  return (await getStore()).getExerciseWorkouts();
+}
+
 export type SessionExerciseSwap = {
   workout_exercise_id: string;
   replacement_exercise_id: string;

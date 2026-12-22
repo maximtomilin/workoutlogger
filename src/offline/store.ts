@@ -9,6 +9,7 @@ import type {
   WorkoutExerciseWithExercise,
   WorkoutSession,
 } from '../types';
+import { DEFAULT_TARGET_SETS } from '../types';
 import { migrate, type Sql } from './sql';
 import type { SessionPayload, Snapshot } from './types';
 
@@ -22,6 +23,7 @@ type WorkoutRow = Omit<Workout, 'is_temporary' | 'rest_timer_enabled'> & {
 export type PendingSession = { id: string; revision: number; payload: SessionPayload };
 export type HistorySession = WorkoutSession & {
   not_synced: boolean;
+  workout_color: string | null;
   sets: (LoggedSet & { exercise: { name: string; muscle_target: string } | null })[];
 };
 
@@ -149,6 +151,30 @@ export class WorkoutStore {
     });
   }
 
+  // How many exercises and planned sets each workout has; empty workouts are left out
+  getWorkoutSizes(): Promise<{ workout_id: string; exercise_count: number; set_count: number }[]> {
+    return this.read(() =>
+      this.sql.all(
+        `select workout_id, count(*) as exercise_count,
+           sum(coalesce(target_sets, ?)) as set_count
+         from workout_exercises group by workout_id`,
+        DEFAULT_TARGET_SETS
+      )
+    );
+  }
+
+  // The saved workouts each exercise is part of, oldest workout first
+  getExerciseWorkouts(): Promise<{ exercise_id: string; workout_id: string; color: string | null }[]> {
+    return this.read(() =>
+      this.sql.all(
+        `select we.exercise_id, w.id as workout_id, w.color
+         from workout_exercises we join workouts w on w.id = we.workout_id
+         where w.is_temporary = 0
+         order by w.created_at, w.id`
+      )
+    );
+  }
+
   // A temporary workout stays on this phone; only its session is sent once it is finished
   createTemporaryWorkout(workout: NewWorkout): Promise<Workout> {
     return this.write(async () => {
@@ -159,6 +185,7 @@ export class WorkoutStore {
         is_temporary: 1,
         rest_timer_enabled: workout.rest_timer_enabled ? 1 : 0,
         rest_timer_seconds: workout.rest_timer_seconds ?? 60,
+        color: workout.color ?? null,
         local_only: 1,
       };
       await this.insertWorkouts([row]);
@@ -287,8 +314,10 @@ export class WorkoutStore {
   // Completed sessions with their sets, newest first
   getHistory(limit: number, workoutId?: string): Promise<HistorySession[]> {
     return this.read(async () => {
-      const sessions = await this.sql.all<SessionRow>(
-        `select ${SESSION_COLUMNS} from workout_sessions
+      const sessions = await this.sql.all<SessionRow & { workout_color: string | null }>(
+        `select ${SESSION_COLUMNS},
+           (select w.color from workouts w where w.id = workout_id) as workout_color
+         from workout_sessions
          where deleted = 0 and completed_at is not null and (? is null or workout_id = ?)
          order by completed_at desc limit ?`,
         workoutId ?? null,
@@ -311,6 +340,7 @@ export class WorkoutStore {
       }
       return sessions.map((s) => ({
         ...toSession(s),
+        workout_color: s.workout_color,
         not_synced: s.dirty > 0,
         sets: bySession.get(s.id) ?? [],
       }));
@@ -770,11 +800,13 @@ export class WorkoutStore {
   private async insertWorkouts(rows: (Workout | WorkoutRow)[]): Promise<void> {
     await this.sql.run(
       `insert or replace into workouts (
-         id, name, created_at, is_temporary, rest_timer_enabled, rest_timer_seconds, local_only
+         id, name, created_at, is_temporary, rest_timer_enabled, rest_timer_seconds, color,
+         local_only
        )
        select value ->> 'id', value ->> 'name', value ->> 'created_at',
          coalesce(value ->> 'is_temporary', 0), coalesce(value ->> 'rest_timer_enabled', 0),
-         coalesce(value ->> 'rest_timer_seconds', 60), coalesce(value ->> 'local_only', 0)
+         coalesce(value ->> 'rest_timer_seconds', 60), value ->> 'color',
+         coalesce(value ->> 'local_only', 0)
        from json_each(?)`,
       JSON.stringify(rows)
     );

@@ -4,9 +4,12 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthNavigator } from '@/components/AuthNavigator';
 import { useSettingsStore } from '@/state/useSettingsStore';
+import { useAppFonts } from '@/theme/useAppFonts';
 
 export default function RootLayout() {
   const darkMode = useSettingsStore((state) => state.darkMode);
+  const fontsReady = useAppFonts();
+  if (!fontsReady) return null;
 
   return (
     <SafeAreaProvider>

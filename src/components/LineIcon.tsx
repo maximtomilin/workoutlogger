@@ -1,0 +1,33 @@
+import Svg, { Path } from 'react-native-svg';
+
+const PATHS = {
+  home: 'M9 21h6c3.5 0 5-1.5 5-5v-4.2c0-1.6-.7-3-2-3.9l-3.6-2.7a4 4 0 0 0-4.8 0L6 7.9a4.8 4.8 0 0 0-2 3.9V16c0 3.5 1.5 5 5 5ZM9.5 16.5c1.4 1 3.6 1 5 0',
+  dumbbell: 'M6.8 6v12M3.5 9v6M17.2 6v12M20.5 9v6M6.8 12h10.4',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3.2 2',
+  person: 'M16 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5.5 17.8c0-2.4 2.9-3.8 6.5-3.8s6.5 1.4 6.5 3.8S15.6 21 12 21s-6.5-.8-6.5-3.2Z',
+  edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  back: 'M15 5l-7 7 7 7',
+  down: 'M6 9l6 6 6-6',
+  search: 'M20 20l-4-4M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  close: 'M6 6l12 12M18 6L6 18',
+} as const;
+
+export type LineIconName = keyof typeof PATHS;
+
+type Props = { name: LineIconName; color: string; size?: number; strokeWidth?: number };
+
+export default function LineIcon({ name, color, size = 20, strokeWidth = 1.6 }: Props) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d={PATHS[name]}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

@@ -1,24 +1,21 @@
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
+import IconButton from '@/components/IconButton';
+import { StyledButton } from '@/components/StyledButton';
+import ThemedSwitch from '@/components/ThemedSwitch';
 import { addExerciseToWorkout } from '@/services/workoutExerciseService';
-import { createWorkout, deleteWorkout } from '@/services/workoutService';
+import { createWorkout, deleteWorkout, getWorkouts } from '@/services/workoutService';
 import { deleteSession, startSession } from '@/services/workoutSessionService';
 import { parseRepRange } from '@/types/repRange';
 import { parseRestDuration } from '@/types/restTimer';
-import type { Exercise } from '@/types';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { DEFAULT_TARGET_SETS, type Exercise } from '@/types';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { suggestWorkoutColor, type WorkoutColorName } from '@/theme/workoutColors';
 
 type SelectedExercise = {
   exercise: Exercise;
@@ -29,9 +26,12 @@ type SelectedExercise = {
 
 export default function NewWorkoutScreen() {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
   const router = useRouter();
   const [name, setName] = useState('');
+  const [pickedColor, setPickedColor] = useState<WorkoutColorName | null>(null);
+  const [suggestedColor, setSuggestedColor] = useState(suggestWorkoutColor([]));
+  const color = pickedColor ?? suggestedColor;
   const [selected, setSelected] = useState<SelectedExercise[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,11 +40,18 @@ export default function NewWorkoutScreen() {
   const [restTimerInput, setRestTimerInput] = useState('01:00');
   const [error, setError] = useState<string | null>(null);
 
+  // Start with a color the other workouts don't have yet
+  useEffect(() => {
+    getWorkouts()
+      .then((workouts) => setSuggestedColor(suggestWorkoutColor(workouts.map((w) => w.color))))
+      .catch((e: unknown) => console.warn('Could not suggest a color', e));
+  }, []);
+
   function addExercise(exercise: Exercise) {
     setSelected((prev) =>
       prev.some((s) => s.exercise.id === exercise.id)
         ? prev
-        : [...prev, { exercise, targetSets: '3', repMin: '', repMax: '' }]
+        : [...prev, { exercise, targetSets: String(DEFAULT_TARGET_SETS), repMin: '', repMax: '' }]
     );
   }
 
@@ -92,6 +99,7 @@ export default function NewWorkoutScreen() {
     try {
       const workout = await createWorkout({
         name: name.trim(),
+        color,
         is_temporary: temporary,
         rest_timer_enabled: restTimerEnabled,
         ...(restTimerSeconds !== null ? { rest_timer_seconds: restTimerSeconds } : {}),
@@ -145,132 +153,126 @@ export default function NewWorkoutScreen() {
     }
   }
 
+  const placeholders = { placeholderTextColor: theme.disabledText };
+
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ headerShown: true, title: 'New workout' }} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g. Upper body"
-          value={name}
-          onChangeText={setName}
-        />
+        <View style={styles.card}>
+          <Text style={styles.label}>Name</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. Upper body"
+            placeholderTextColor={theme.secondaryText}
+            value={name}
+            onChangeText={setName}
+            accessibilityLabel="Workout name"
+          />
+          <Text style={styles.label}>Color</Text>
+          <ColorPicker value={color} onChange={setPickedColor} />
+        </View>
 
-        <Text style={styles.label}>Exercises</Text>
-        <Text style={styles.help}>
-          The rep range is optional. If you hit the top of it on your last set, the app suggests
-          going up in weight next time.
-        </Text>
-        {selected.length === 0 && <Text style={styles.empty}>No exercises added yet.</Text>}
+        <View style={styles.titleBlock}>
+          <Text style={styles.heading}>Exercises</Text>
+          <Text style={styles.note}>
+            The rep range is optional. If you hit the top of it on your last set, the app suggests
+            going up in weight next time.
+          </Text>
+        </View>
         {selected.map(({ exercise, targetSets, repMin, repMax }) => (
-          <View key={exercise.id} style={styles.exerciseCard}>
-            <View style={styles.exerciseTop}>
-              <View style={styles.exerciseInfo}>
-                <Text style={styles.exerciseName}>{exercise.name}</Text>
-                <Text style={styles.exerciseMuscle}>{exercise.muscle_target}</Text>
+          <View key={exercise.id} style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.fill}>
+                <Text style={styles.itemTitle}>{exercise.name}</Text>
+                <Text style={styles.note}>{exercise.muscle_target}</Text>
               </View>
-              <Pressable onPress={() => removeExercise(exercise.id)} hitSlop={8}>
-                <Text style={styles.remove}>✕</Text>
-              </Pressable>
+              <IconButton
+                icon="close"
+                label={`Remove ${exercise.name}`}
+                onPress={() => removeExercise(exercise.id)}
+              />
             </View>
 
-            <View style={styles.fieldsRow}>
+            <View style={styles.fields}>
               <TextInput
                 style={styles.smallInput}
                 keyboardType="number-pad"
                 value={targetSets}
                 onChangeText={(t) => updateField(exercise.id, { targetSets: t })}
+                accessibilityLabel="Sets"
               />
-              <Text style={styles.fieldLabel}>sets</Text>
-
+              <Text style={styles.note}>sets</Text>
               <TextInput
+                {...placeholders}
                 style={styles.smallInput}
                 keyboardType="number-pad"
                 placeholder="8"
                 value={repMin}
                 onChangeText={(t) => updateField(exercise.id, { repMin: t })}
+                accessibilityLabel="Lowest number of reps"
               />
-              <Text style={styles.fieldLabel}>to</Text>
+              <Text style={styles.note}>to</Text>
               <TextInput
+                {...placeholders}
                 style={styles.smallInput}
                 keyboardType="number-pad"
                 placeholder="12"
                 value={repMax}
                 onChangeText={(t) => updateField(exercise.id, { repMax: t })}
+                accessibilityLabel="Highest number of reps"
               />
-              <Text style={styles.fieldLabel}>reps</Text>
+              <Text style={styles.note}>reps</Text>
             </View>
           </View>
         ))}
+        <StyledButton label="Add exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
 
-        <Pressable style={styles.secondaryButton} onPress={() => setPickerOpen(true)}>
-          <Text style={styles.secondaryButtonText}>+ Add exercise</Text>
-        </Pressable>
-
-        <View style={styles.restTimerOption}>
-          <View style={styles.restTimerInfo}>
-            <Text style={styles.label}>Rest timer</Text>
-            <Text style={styles.help}>Start a countdown after checking off each set.</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.fill}>
+              <Text style={styles.itemTitle}>Rest timer</Text>
+              <Text style={styles.note}>Start a countdown after checking off each set.</Text>
+            </View>
+            <ThemedSwitch value={restTimerEnabled} onValueChange={setRestTimerEnabled} label="Rest timer" />
           </View>
-          <Switch
-            value={restTimerEnabled}
-            onValueChange={setRestTimerEnabled}
-            trackColor={{ false: theme.border, true: theme.accent }}
-            thumbColor={restTimerEnabled ? '#FFFFFF' : '#F4F4F4'}
-            accessibilityLabel="Rest timer"
-            accessibilityRole="switch"
-            accessibilityState={{ checked: restTimerEnabled }}
-          />
+          {restTimerEnabled && (
+            <>
+              <Text style={styles.label}>Rest duration (MM:SS)</Text>
+              <TextInput
+                {...placeholders}
+                style={styles.input}
+                value={restTimerInput}
+                onChangeText={setRestTimerInput}
+                placeholder="01:30"
+                keyboardType="numbers-and-punctuation"
+                autoCapitalize="none"
+                accessibilityLabel="Rest duration in minutes and seconds"
+              />
+            </>
+          )}
         </View>
-        {restTimerEnabled && (
-          <>
-            <Text style={styles.label}>Rest duration (MM:SS)</Text>
-            <TextInput
-              style={styles.input}
-              value={restTimerInput}
-              onChangeText={setRestTimerInput}
-              placeholder="01:30"
-              keyboardType="numbers-and-punctuation"
-              autoCapitalize="none"
-              accessibilityLabel="Rest duration in minutes and seconds"
-            />
-          </>
-        )}
 
-        <Pressable
-          style={styles.temporaryOption}
-          onPress={() => setTemporary((current) => !current)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: temporary }}
-        >
-          <Text style={styles.temporaryMark}>{temporary ? '☑' : '☐'}</Text>
-          <View style={styles.temporaryInfo}>
-            <Text style={styles.label}>Temporary workout</Text>
-            <Text style={styles.help}>
+        <View style={[styles.card, styles.row]}>
+          <View style={styles.fill}>
+            <Text style={styles.itemTitle}>Temporary workout</Text>
+            <Text style={styles.note}>
               Keep your exercise progress and history, but remove this workout when you finish or
               cancel.
             </Text>
           </View>
-        </Pressable>
+          <ThemedSwitch value={temporary} onValueChange={setTemporary} label="Temporary workout" />
+        </View>
 
         {error && <Text style={styles.error}>{error}</Text>}
+        <StyledButton
+          label={temporary ? 'Start temporary workout' : 'Save workout'}
+          size="large"
+          onPress={save}
+          isLoading={saving}
+        />
       </ScrollView>
-
-      <Pressable
-        style={[styles.primaryButton, saving && styles.disabled]}
-        onPress={save}
-        disabled={saving}
-      >
-        {saving ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.primaryButtonText}>
-            {temporary ? 'Start temporary workout' : 'Save workout'}
-          </Text>
-        )}
-      </Pressable>
 
       <ExercisePicker
         visible={pickerOpen}
@@ -282,63 +284,16 @@ export default function NewWorkoutScreen() {
   );
 }
 
-const baseStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  content: { padding: 20, gap: 12 },
-  label: { fontSize: 14, fontWeight: '600', color: '#444', marginTop: 8 },
-  help: { color: '#666', fontSize: 13, lineHeight: 18 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 16,
-  },
-  empty: { color: '#888' },
-  error: { color: '#444' },
-  exerciseCard: { padding: 12, borderRadius: 10, backgroundColor: '#f3f3f3', gap: 10 },
-  exerciseTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  exerciseInfo: { flex: 1 },
-  exerciseName: { fontSize: 16, fontWeight: '600' },
-  exerciseMuscle: { color: '#666', marginTop: 2 },
-  fieldsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  smallInput: {
-    width: 48,
-    borderWidth: 1,
-    borderColor: '#bbb',
-    borderRadius: 8,
-    padding: 8,
-    textAlign: 'center',
-    backgroundColor: '#fff',
-  },
-  fieldLabel: { color: '#666', marginRight: 6 },
-  remove: { fontSize: 18, color: '#444', paddingHorizontal: 4 },
-  primaryButton: {
-    backgroundColor: '#111',
-    margin: 20,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: '#111',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: { fontSize: 16, fontWeight: '600' },
-  temporaryOption: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 },
-  temporaryMark: { fontSize: 20, color: '#111' },
-  temporaryInfo: { flex: 1, gap: 4 },
-  restTimerOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 8,
-  },
-  restTimerInfo: { flex: 1, gap: 4 },
-  disabled: { opacity: 0.5 },
-});
+const makeStyles = (theme: AppTheme) => {
+  const shared = sharedStyles(theme);
+  return {
+    ...shared,
+    card: { ...shared.card, gap: 12 },
+    fields: {
+      flexDirection: 'row' as const,
+      flexWrap: 'wrap' as const,
+      alignItems: 'center' as const,
+      gap: 8,
+    },
+  };
+};

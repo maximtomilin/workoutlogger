@@ -1,14 +1,16 @@
-import { Pressable, StyleSheet } from 'react-native';
-import { Spinner } from './primitives/Spinner';
-import { Text } from './primitives/Text';
-import { spacing } from '@/theme';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { ActivityIndicator, Pressable, Text } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 
 interface StyledButtonProps {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'plain' | 'danger' | 'onColor'; // onColor: on a workout's color
+  size?: 'regular' | 'large';
+  color?: string; // another background, dark enough for white text
   isLoading?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
@@ -16,32 +18,47 @@ export function StyledButton({
   label,
   onPress,
   variant = 'primary',
+  size = 'regular',
+  color,
   isLoading = false,
+  disabled = false,
+  style,
   testID,
 }: StyledButtonProps) {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
+  const styles = useAppStyles(makeStyles);
+  const textColor = color
+    ? '#FFFFFF'
+    : {
+        primary: theme.primaryText,
+        secondary: theme.text,
+        plain: theme.secondaryText,
+        danger: theme.danger,
+        onColor: '#17181A',
+      }[variant];
 
   return (
     <Pressable
       onPress={onPress}
-      disabled={isLoading}
+      disabled={disabled || isLoading}
       style={({ pressed }) => [
         styles.base,
-        styles[variant],
+        size === 'large' && styles.large,
+        variant === 'primary' && styles.primary,
+        variant === 'onColor' && styles.onColor,
+        (variant === 'secondary' || variant === 'danger') && styles.outlined,
+        color !== undefined && { backgroundColor: color },
         pressed && styles.pressed,
-        isLoading && styles.disabled,
+        (disabled || isLoading) && styles.disabled,
+        style,
       ]}
+      accessibilityRole="button"
       testID={testID}
     >
       {isLoading ? (
-        <Spinner size="small" />
+        <ActivityIndicator size="small" color={textColor} />
       ) : (
-        <Text 
-          weight="bold" 
-          size="md" 
-          color={variant === 'primary' ? theme.primaryText : theme.text}
-        >
+        <Text style={[styles.label, size === 'large' && styles.largeLabel, { color: textColor }]}>
           {label}
         </Text>
       )}
@@ -49,38 +66,21 @@ export function StyledButton({
   );
 }
 
-const baseStyles = StyleSheet.create({
+const makeStyles = (theme: AppTheme) => ({
   base: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm || 12,
-    paddingHorizontal: spacing.lg || 24,
-    borderRadius: 12,
-    minHeight: 48,
-    // Android Shadow
-    elevation: 2,
-    // iOS Shadow
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    minHeight: 44,
+    borderRadius: 22,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
-  primary: {
-    backgroundColor: '#111',
-  },
-  secondary: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ddd',
-  },
-  pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
-    elevation: 1,
-  },
-  disabled: {
-    opacity: 0.5,
-    elevation: 0,
-    shadowOpacity: 0,
-  },
+  large: { minHeight: 54, borderRadius: 27 },
+  primary: { backgroundColor: theme.primary },
+  onColor: { backgroundColor: '#FFFFFF' },
+  outlined: { borderWidth: 1.5, borderColor: theme.border },
+  pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.5 },
+  label: { fontFamily: font.semibold, fontSize: 14, lineHeight: 21, textAlign: 'center' as const },
+  largeLabel: { fontSize: 16, lineHeight: 24 },
 });

@@ -1,21 +1,15 @@
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { StyledButton } from '@/components/StyledButton';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors } from '@/theme';
-import { useAppStyles } from '@/theme/useAppTheme';
+import { sharedStyles } from '@/theme/sharedStyles';
+import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 
 export default function RegisterScreen() {
-  const styles = useAppStyles(baseStyles);
+  const theme = useAppTheme();
+  const styles = useAppStyles(makeStyles);
   const register = useAuthStore((state) => state.register);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,15 +41,17 @@ export default function RegisterScreen() {
         style={styles.keyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.card}>
-          <Text style={styles.title}>
-            {confirmationRequired ? 'Check your email' : 'Create your account'}
-          </Text>
-          <Text style={styles.subtitle}>
-            {confirmationRequired
-              ? `We sent a confirmation link to ${email.trim()}. Confirm your email, then sign in.`
-              : 'Create an account to keep your workouts and exercises private to you.'}
-          </Text>
+        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          <View style={styles.titles}>
+            <Text style={styles.title}>
+              {confirmationRequired ? 'Check your email' : 'Create your account'}
+            </Text>
+            <Text style={styles.note}>
+              {confirmationRequired
+                ? `We sent a confirmation link to ${email.trim()}. Confirm your email, then sign in.`
+                : 'Create an account to keep your workouts and exercises private to you.'}
+            </Text>
+          </View>
 
           {!confirmationRequired && (
             <>
@@ -65,6 +61,7 @@ export default function RegisterScreen() {
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
+                  placeholderTextColor={theme.secondaryText}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoComplete="email"
@@ -82,6 +79,7 @@ export default function RegisterScreen() {
                   value={password}
                   onChangeText={setPassword}
                   placeholder="Create a password"
+                  placeholderTextColor={theme.secondaryText}
                   secureTextEntry
                   autoCapitalize="none"
                   autoComplete="new-password"
@@ -98,6 +96,7 @@ export default function RegisterScreen() {
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   placeholder="Enter your password again"
+                  placeholderTextColor={theme.secondaryText}
                   secureTextEntry
                   autoCapitalize="none"
                   autoComplete="new-password"
@@ -116,6 +115,7 @@ export default function RegisterScreen() {
               )}
 
               <StyledButton
+                size="large"
                 label="Create account"
                 onPress={submit}
                 isLoading={submitting}
@@ -142,66 +142,37 @@ export default function RegisterScreen() {
               {error}
             </Text>
           )}
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const baseStyles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  keyboard: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    alignSelf: 'center',
-    gap: 20,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: '700',
-  },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: 16,
-    marginTop: -12,
-  },
-  field: {
-    gap: 8,
-  },
-  label: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    color: colors.text,
-    fontSize: 16,
-    backgroundColor: colors.surface,
-  },
-  error: {
-    color: '#444',
-  },
-  switchPrompt: {
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  switchLink: {
-    color: colors.accent,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-});
+const makeStyles = (theme: AppTheme) => {
+  const shared = sharedStyles(theme);
+  return {
+    ...shared,
+    safeArea: { flex: 1, backgroundColor: theme.background },
+    keyboard: { flex: 1 },
+    form: {
+      flexGrow: 1,
+      justifyContent: 'center' as const,
+      width: '100%' as const,
+      maxWidth: 440,
+      alignSelf: 'center' as const,
+      padding: 20,
+      gap: 20,
+    },
+    titles: { gap: 6 },
+    field: { gap: 8 },
+    input: { ...shared.input, backgroundColor: theme.card },
+    switchPrompt: { ...shared.body, color: theme.secondaryText, textAlign: 'center' as const },
+    switchLink: {
+      fontFamily: font.semibold,
+      fontSize: 15,
+      color: theme.text,
+      textDecorationLine: 'underline' as const,
+      textAlign: 'center' as const,
+    },
+  };
+};

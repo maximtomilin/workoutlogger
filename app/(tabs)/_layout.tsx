@@ -1,59 +1,49 @@
-import type { ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
-import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useMemo, useState, type ComponentProps } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { Tabs } from 'expo-router/js-tabs';
+import FloatingTabBar from '@/components/FloatingTabBar';
+import { createTabSlide, TAB_TRANSITION } from '@/components/useTabSlide';
 import { useAppTheme } from '@/theme/useAppTheme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+const TABS = [
+  { name: 'index', title: 'Home', icon: 'home' },
+  { name: 'exercisesScreen', title: 'Exercises', icon: 'dumbbell' },
+  { name: 'historyScreen', title: 'History', icon: 'clock' },
+  { name: 'profileScreen', title: 'Profile', icon: 'person' },
+] as const;
 
-function icon(active: IconName, inactive: IconName) {
-  return function TabIcon({
-    color,
-    size,
-    focused,
-  }: {
-    color: ColorValue;
-    size: number;
-    focused: boolean;
-  }) {
-    return <Ionicons name={focused ? active : inactive} size={size} color={color as string} />;
-  };
-}
+const ICONS = TABS.map((tab) => tab.icon);
 
 export default function TabsLayout() {
   const theme = useAppTheme();
+  const { width } = useWindowDimensions();
+  const [slide] = useState(() => createTabSlide(TABS.length));
+
+  // Pages slide in from the side of the tab you tapped
+  const screenOptions = useMemo<ComponentProps<typeof Tabs>['screenOptions']>(
+    () =>
+      ({ route }) => {
+        const offset = slide.offsets[TABS.findIndex((tab) => tab.name === route.name)];
+        const translateX = offset.interpolate({ inputRange: [-1, 1], outputRange: [-width, width] });
+        return {
+          headerShown: false,
+          lazy: false, // so a page is already there when it slides in for the first time
+          sceneStyle: { backgroundColor: theme.background },
+          transitionSpec: TAB_TRANSITION,
+          sceneStyleInterpolator: () => ({ sceneStyle: { transform: [{ translateX }] } }),
+        };
+      },
+    [slide, theme.background, width]
+  );
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: theme.text,
-        tabBarInactiveTintColor: theme.mutedText,
-        tabBarShowLabel: false,
-        tabBarStyle: {
-          height: 85,
-          paddingTop: 8,
-          backgroundColor: theme.surface,
-          borderTopColor: theme.border,
-        },
-      }}
+      screenOptions={screenOptions}
+      tabBar={(props) => <FloatingTabBar {...props} icons={ICONS} slide={slide} />}
     >
-      <Tabs.Screen
-        name="index"
-        options={{ title: 'Home', tabBarIcon: icon('home', 'home-outline') }}
-      />
-      <Tabs.Screen
-        name="exercisesScreen"
-        options={{ title: 'Exercises', tabBarIcon: icon('barbell', 'barbell-outline') }}
-      />
-      <Tabs.Screen
-        name="historyScreen"
-        options={{ title: 'History', tabBarIcon: icon('time', 'time-outline') }}
-      />
-      <Tabs.Screen
-        name="profileScreen"
-        options={{ title: 'Profile', tabBarIcon: icon('person-circle', 'person-circle-outline') }}
-      />
+      {TABS.map((tab) => (
+        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title }} />
+      ))}
     </Tabs>
   );
 }

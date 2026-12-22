@@ -27,6 +27,10 @@ export async function getSessionHistory(workoutId?: string): Promise<WorkoutSess
   return sessions.filter((s) => s.completed_at && (!workoutId || s.workout_id === workoutId));
 }
 
+export async function getSessionsCompletedSince(since: Date): Promise<WorkoutSession[]> {
+  return (await getSessionHistory()).filter((s) => (s.completed_at ?? '') >= since.toISOString());
+}
+
 export async function getLastCompletedAt(workoutId: string): Promise<string | null> {
   return (await getSessionHistory(workoutId))[0]?.completed_at ?? null;
 }

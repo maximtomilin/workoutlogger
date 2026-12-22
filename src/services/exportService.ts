@@ -4,7 +4,7 @@ import { buildExport, type RawSession, type WorkoutExport } from './exportFormat
 export { formatAsText, type WorkoutExport } from './exportFormat';
 
 const SESSION_SELECT =
-  'id, started_at, completed_at, workout_name, workout:workouts(name), logged_sets(exercise_id, set_number, reps, weight_kg, completed_at, exercise:exercises(name, muscle_target))';
+  'id, workout_id, started_at, completed_at, workout_name, workout:workouts(name, color), logged_sets(exercise_id, set_number, reps, weight_kg, completed_at, exercise:exercises(name, muscle_target))';
 
 // The most recently completed session, optionally for one workout
 export async function getLatestWorkoutExport(workoutId?: string): Promise<WorkoutExport | null> {

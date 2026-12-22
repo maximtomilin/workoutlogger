@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useAuthStore } from '@/state/useAuthStore';
-import { useAppStyles, useAppTheme } from '@/theme/useAppTheme';
+import { font, useAppTheme } from '@/theme/useAppTheme';
 
 export function AuthNavigator() {
   const theme = useAppTheme();
-  const styles = useAppStyles(baseStyles);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
   const initializeSession = useAuthStore((state) => state.initializeSession);
@@ -15,8 +14,15 @@ export function AuthNavigator() {
 
   if (isLoading) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color={theme.accent} />
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: theme.background,
+        }}
+      >
+        <ActivityIndicator size="large" color={theme.text} />
       </View>
     );
   }
@@ -28,7 +34,9 @@ export function AuthNavigator() {
         contentStyle: { backgroundColor: theme.background },
         headerStyle: { backgroundColor: theme.background },
         headerTintColor: theme.text,
-        headerTitleStyle: { color: theme.text },
+        headerTitleStyle: { color: theme.text, fontFamily: font.semibold, fontSize: 20 },
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <Stack.Protected guard={isAuthenticated}>
@@ -45,12 +53,3 @@ export function AuthNavigator() {
     </Stack>
   );
 }
-
-const baseStyles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-  },
-});
