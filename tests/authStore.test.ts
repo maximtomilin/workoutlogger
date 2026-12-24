@@ -9,6 +9,9 @@ const account = vi.hoisted(() => ({
   closeAccount: vi.fn(),
 }));
 
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: { getItem: async () => null, setItem: async () => {} },
+}));
 vi.mock('../src/lib/supabase', () => ({ supabase: { auth, rpc } }));
 vi.mock('../src/offline/account', () => account);
 
