@@ -3,9 +3,9 @@ import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
-import IconButton from '@/components/IconButton';
 import { StyledButton } from '@/components/StyledButton';
 import WeekStrip, { startOfWeek } from '@/components/WeekStrip';
+import WorkoutCard from '@/components/WorkoutCard';
 import {
   getWorkoutsWithLastCompleted,
   type WorkoutWithLastCompleted,
@@ -19,7 +19,7 @@ import { getMyStreak, type StreakSummary } from '@/services/streakService';
 import type { WorkoutSession } from '@/types';
 import { useSyncStatus } from '@/offline/syncStatus';
 import { sharedStyles } from '@/theme/sharedStyles';
-import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 import { getWorkoutColor } from '@/theme/workoutColors';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -153,45 +153,33 @@ export default function HomeScreen() {
           )
         }
         renderItem={({ item }) => (
-          <View style={[styles.workout, { backgroundColor: getWorkoutColor(item.color, item.id).fill }]}>
-            <View style={styles.workoutTop}>
-              <View style={styles.fill}>
-                <Text style={styles.workoutName}>{item.name}</Text>
-                <Text style={styles.workoutNote}>
-                  {item.is_temporary
-                    ? 'Temporary workout in progress'
-                    : item.last_completed
-                      ? `Last done ${new Date(item.last_completed).toLocaleDateString(undefined, {
-                          day: 'numeric',
-                          month: 'short',
-                        })}`
-                      : 'Never done'}
-                </Text>
-              </View>
-              {!item.is_temporary && (
-                <IconButton
-                  icon="edit"
-                  label={`Edit ${item.name}`}
-                  color="#FFFFFF"
-                  style={styles.editButton}
-                  onPress={() => router.push({ pathname: '/workout/[id]', params: { id: item.id } })}
-                />
-              )}
-            </View>
-            <View style={styles.workoutBottom}>
-              <Text style={[styles.workoutNote, styles.fill]}>
-                {plural(item.exercise_count, 'exercise')}, {plural(item.set_count, 'set')}
-              </Text>
-              <StyledButton
-                label={item.has_active_session ? 'Continue' : 'Begin'}
-                variant="onColor"
-                style={styles.beginButton}
-                onPress={() => begin(item.id, item.name)}
-                isLoading={startingId === item.id}
-                disabled={startingId !== null}
-              />
-            </View>
-          </View>
+          <WorkoutCard
+            name={item.name}
+            color={getWorkoutColor(item.color, item.id).fill}
+            note={
+              item.is_temporary
+                ? 'Temporary workout in progress'
+                : item.last_completed
+                  ? `Last done ${new Date(item.last_completed).toLocaleDateString(undefined, {
+                      day: 'numeric',
+                      month: 'short',
+                    })}`
+                  : 'Never done'
+            }
+            exerciseCount={item.exercise_count}
+            setCount={item.set_count}
+            onEdit={
+              item.is_temporary
+                ? undefined
+                : () => router.push({ pathname: '/workout/[id]', params: { id: item.id } })
+            }
+            action={{
+              label: item.has_active_session ? 'Continue' : 'Begin',
+              onPress: () => begin(item.id, item.name),
+              isLoading: startingId === item.id,
+              disabled: startingId !== null,
+            }}
+          />
         )}
       />
     </SafeAreaView>
@@ -215,18 +203,5 @@ const makeStyles = (theme: AppTheme) => {
       alignItems: 'baseline' as const,
       justifyContent: 'space-between' as const,
     },
-    workout: { padding: 20, borderRadius: 24, gap: 18 },
-    workoutTop: { flexDirection: 'row' as const },
-    workoutBottom: { flexDirection: 'row' as const, alignItems: 'flex-end' as const, gap: 16 },
-    workoutName: {
-      fontFamily: font.semibold,
-      fontSize: 26,
-      lineHeight: 34,
-      letterSpacing: -0.4,
-      color: '#FFFFFF',
-    },
-    workoutNote: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: '#FFFFFF' },
-    editButton: { marginTop: -6, marginRight: -10 },
-    beginButton: { minWidth: 104 },
   };
 };

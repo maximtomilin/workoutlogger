@@ -1,18 +1,11 @@
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ExercisePicker from '@/components/ExercisePicker';
 import IconButton from '@/components/IconButton';
-import LineIcon from '@/components/LineIcon';
+import SetRow, { SetRowTitles } from '@/components/SetRow';
 import { StyledButton } from '@/components/StyledButton';
 import {
   deleteSet,
@@ -45,7 +38,7 @@ import { getWorkoutColor, type WorkoutColor } from '@/theme/workoutColors';
 
 type SavedValues = { reps: string; weight: string };
 
-type SetRow = {
+type SetState = {
   key: string;
   setNumber: number; // fixed once created, so it matches the DB row
   reps: string;
@@ -58,12 +51,12 @@ type RestTimer = { endsAt: number; setNumber: number };
 
 type ExerciseState = {
   item: WorkoutExerciseWithExercise;
-  rows: SetRow[];
+  rows: SetState[];
   last: LoggedSet[]; // sets from the previous session
   originalExercise: Exercise;
 };
 
-function emptyRow(exerciseId: string, setNumber: number): SetRow {
+function emptyRow(exerciseId: string, setNumber: number): SetState {
   return {
     key: `new-${exerciseId}-${setNumber}`,
     setNumber,
@@ -74,33 +67,6 @@ function emptyRow(exerciseId: string, setNumber: number): SetRow {
   };
 }
 
-type SetInputProps = {
-  value: string;
-  label: string; // read out by screen readers
-  placeholder: string;
-  keyboardType: 'decimal-pad' | 'number-pad';
-  done: boolean;
-  focused: boolean;
-  onChangeText: (text: string) => void;
-  onFocus: () => void;
-  onBlur: () => void;
-};
-
-function SetInput({ label, done, focused, ...props }: SetInputProps) {
-  const theme = useAppTheme();
-  const styles = useAppStyles(makeStyles);
-
-  return (
-    <TextInput
-      {...props}
-      style={[styles.setInput, done && styles.setInputDone, focused && styles.setInputFocused]}
-      placeholderTextColor={theme.disabledText}
-      selectTextOnFocus
-      accessibilityLabel={label}
-    />
-  );
-}
-
 // Soft suggestion, never enforced: shown when the last set of the previous session
 // reached the top of the rep range. It disappears once you log a heavier weight.
 function ProgressionHint({
@@ -109,7 +75,7 @@ function ProgressionHint({
   last,
 }: {
   item: WorkoutExerciseWithExercise;
-  rows: SetRow[];
+  rows: SetState[];
   last: LoggedSet[];
 }) {
   const styles = useAppStyles(makeStyles);
@@ -144,7 +110,6 @@ export default function SessionScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [confirmingFinish, setConfirmingFinish] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const [focused, setFocused] = useState<string | null>(null);
   const [swappingExercise, setSwappingExercise] = useState<ExerciseState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [restTimerEnabled, setRestTimerEnabled] = useState(false);
@@ -188,7 +153,7 @@ export default function SessionScreen() {
         );
 
         const states: ExerciseState[] = sessionItems.map((item, idx) => {
-          const rows: SetRow[] = logged
+          const rows: SetState[] = logged
             .filter((s) => s.exercise_id === item.exercise_id)
             .map((s) => ({
               key: s.id,
@@ -229,7 +194,7 @@ export default function SessionScreen() {
     };
   }, [id]);
 
-  function patchRow(exerciseId: string, key: string, changes: Partial<SetRow>) {
+  function patchRow(exerciseId: string, key: string, changes: Partial<SetState>) {
     setExercises((prev) =>
       prev.map((ex) =>
         ex.item.exercise_id !== exerciseId
@@ -293,7 +258,7 @@ export default function SessionScreen() {
   async function toggleSet(
     exerciseId: string,
     exerciseKey: string,
-    row: SetRow,
+    row: SetState,
     prev: LoggedSet | undefined
   ) {
     setError(null);
@@ -351,7 +316,7 @@ export default function SessionScreen() {
 
   // Editing a set that is already saved: update it when the field loses focus.
   // An emptied field keeps its saved value.
-  async function saveEdit(exerciseId: string, row: SetRow) {
+  async function saveEdit(exerciseId: string, row: SetState) {
     if (!row.loggedId || !row.saved) return;
     const repsText = row.reps.trim() !== '' ? row.reps : row.saved.reps;
     const weightText = row.weight.trim() !== '' ? row.weight : row.saved.weight;
@@ -432,7 +397,7 @@ export default function SessionScreen() {
     }
   }
 
-  const countDone = (rows: SetRow[]) => rows.filter((row) => row.loggedId !== null).length;
+  const countDone = (rows: SetState[]) => rows.filter((row) => row.loggedId !== null).length;
   const totalSets = exercises.reduce((n, state) => n + state.rows.length, 0);
   const doneSets = exercises.reduce((n, state) => n + countDone(state.rows), 0);
   // Neutral until the workout is loaded, so the header doesn't flash another color
@@ -553,80 +518,25 @@ export default function SessionScreen() {
                   </View>
                   <ProgressionHint item={item} rows={rows} last={last} />
 
-                  <View style={styles.setRow}>
-                    <Text style={[styles.columnTitle, styles.setNumber]}>Set</Text>
-                    <Text style={[styles.columnTitle, styles.fill]}>kg</Text>
-                    <Text style={[styles.columnTitle, styles.fill]}>Reps</Text>
-                    <View style={styles.actions} />
-                  </View>
+                  <SetRowTitles removable />
 
                   {rows.map((row) => {
                     const prev = last.find((s) => s.set_number === row.setNumber);
-                    const done = row.loggedId !== null;
-                    const weightKey = `${row.key}-weight`;
-                    const repsKey = `${row.key}-reps`;
                     return (
-                      <View key={row.key} style={styles.setRow}>
-                        <Text style={[styles.label, styles.setNumber]}>{row.setNumber}</Text>
-                        <SetInput
-                          value={row.weight}
-                          label={`Set ${row.setNumber}, weight in kg`}
-                          placeholder={prev ? String(prev.weight_kg) : '0'}
-                          keyboardType="decimal-pad"
-                          done={done}
-                          focused={focused === weightKey}
-                          onChangeText={(t) => patchRow(item.exercise_id, row.key, { weight: t })}
-                          onFocus={() => setFocused(weightKey)}
-                          onBlur={() => {
-                            setFocused(null);
-                            saveEdit(item.exercise_id, row);
-                          }}
-                        />
-                        <SetInput
-                          value={row.reps}
-                          label={`Set ${row.setNumber}, reps`}
-                          placeholder={prev ? String(prev.reps) : '0'}
-                          keyboardType="number-pad"
-                          done={done}
-                          focused={focused === repsKey}
-                          onChangeText={(t) => patchRow(item.exercise_id, row.key, { reps: t })}
-                          onFocus={() => setFocused(repsKey)}
-                          onBlur={() => {
-                            setFocused(null);
-                            saveEdit(item.exercise_id, row);
-                          }}
-                        />
-                        <View style={styles.actions}>
-                          <Pressable
-                            style={[
-                              styles.check,
-                              done && { borderWidth: 0, backgroundColor: accent },
-                            ]}
-                            onPress={() => toggleSet(item.exercise_id, item.id, row, prev)}
-                            accessibilityRole="checkbox"
-                            accessibilityState={{ checked: done }}
-                            accessibilityLabel={`Set ${row.setNumber} done`}
-                          >
-                            <LineIcon
-                              name="check"
-                              color={done ? '#FFFFFF' : theme.secondaryText}
-                              size={22}
-                              strokeWidth={done ? 2 : 1.6}
-                            />
-                          </Pressable>
-                          <View style={styles.removeSlot}>
-                            {!done && (
-                              <IconButton
-                                icon="close"
-                                label={`Remove set ${row.setNumber}`}
-                                size={16}
-                                style={styles.remove}
-                                onPress={() => removeRow(item.exercise_id, row.key)}
-                              />
-                            )}
-                          </View>
-                        </View>
-                      </View>
+                      <SetRow
+                        key={row.key}
+                        setNumber={row.setNumber}
+                        weight={row.weight}
+                        reps={row.reps}
+                        lastWeight={prev && String(prev.weight_kg)}
+                        lastReps={prev && String(prev.reps)}
+                        done={row.loggedId !== null}
+                        color={accent}
+                        onToggle={() => toggleSet(item.exercise_id, item.id, row, prev)}
+                        onChange={(changes) => patchRow(item.exercise_id, row.key, changes)}
+                        onBlur={() => saveEdit(item.exercise_id, row)}
+                        onRemove={() => removeRow(item.exercise_id, row.key)}
+                      />
                     );
                   })}
 
@@ -757,38 +667,6 @@ const makeStyles = (theme: AppTheme) => {
       fontVariant: ['tabular-nums' as const],
     },
     swap: { minHeight: 40, paddingHorizontal: 16 },
-    columnTitle: { ...shared.note, textAlign: 'center' as const },
-    setRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 },
-    setNumber: { width: 28, textAlign: 'center' as const, color: theme.secondaryText },
-    setInput: {
-      flex: 1,
-      minWidth: 0,
-      height: 46,
-      borderRadius: 14,
-      borderWidth: 2,
-      borderColor: theme.field,
-      paddingVertical: 0,
-      paddingHorizontal: 4,
-      textAlign: 'center' as const,
-      fontFamily: font.semibold,
-      fontSize: 17,
-      color: theme.text,
-      backgroundColor: theme.field,
-    },
-    setInputDone: { backgroundColor: 'transparent' },
-    setInputFocused: { borderColor: theme.text },
-    actions: { flexDirection: 'row' as const, alignItems: 'center' as const, width: 72 },
-    check: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      borderWidth: 1.5,
-      borderColor: theme.border,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
-    removeSlot: { width: 28 },
-    remove: { width: 36, marginRight: -8 },
     footer: { gap: 10, paddingTop: 4, paddingBottom: 16 },
   };
 };
