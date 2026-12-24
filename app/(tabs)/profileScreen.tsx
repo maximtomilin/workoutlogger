@@ -540,13 +540,6 @@ function TutorialSection() {
           );
         })}
       </View>
-      {__DEV__ && (
-        <StyledButton
-          label="Show Welcome (development only)"
-          variant="plain"
-          onPress={() => router.push('/welcome')}
-        />
-      )}
     </CollapsibleSection>
   );
 }
