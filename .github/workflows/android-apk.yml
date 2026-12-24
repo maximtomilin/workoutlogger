@@ -1,7 +1,8 @@
 name: Android test APK
 
-# Builds an app you can install directly on a phone. It is signed with the shared Android test
-# key, so it is for testing only and can't be updated by a later release build.
+# Builds an app you can install directly on a phone. Each push to main also publishes it on the
+# releases page. It is signed with the shared Android test key, which is the same in every build, so
+# each one installs over the last. A build signed with another key (such as Google Play's) can't.
 on:
   push:
     branches: [main, android-offline]
@@ -11,13 +12,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  # On main every push gets its own release, so a newer push must not cancel an older build.
+  group: android-apk-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       # Both values are public: they are part of the web app too. Row level security protects the data.
       EXPO_PUBLIC_SUPABASE_URL: https://lhklbaizrtwlfmpnrmqd.supabase.co
@@ -35,13 +39,51 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Set the app version from the run number
+        id: version
+        # Android refuses to install a lower versionCode over a higher one, so it has to keep rising.
+        run: |
+          node -e '
+            const fs = require("fs");
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            const run = Number(process.env.GITHUB_RUN_NUMBER);
+            app.expo.version = app.expo.version.split(".").slice(0, 2).concat(run).join(".");
+            app.expo.android.versionCode = run;
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${app.expo.version}\n`);
+          '
       - run: npx expo prebuild --platform android --no-install
       - name: Build the APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Name the APK after its version
+        run: mv android/app/build/outputs/apk/release/app-release.apk "workout-logger-${{ steps.version.outputs.version }}.apk"
       - uses: actions/upload-artifact@v7
         with:
           archive: false # plain APK instead of a zip, so a phone can open it
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: workout-logger-${{ steps.version.outputs.version }}.apk
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # only this job may create releases
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          skip-decompress: true # an APK is a zip inside, keep it whole
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "workout-logger-$VERSION.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Workout Logger $VERSION" \
+            --generate-notes
