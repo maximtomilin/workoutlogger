@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ColorHeader from '@/components/ColorHeader';
 import ExercisePicker from '@/components/ExercisePicker';
-import IconButton from '@/components/IconButton';
 import SetRow, { SetRowTitles } from '@/components/SetRow';
 import { StyledButton } from '@/components/StyledButton';
 import {
@@ -406,44 +405,25 @@ export default function SessionScreen() {
 
   return (
     <View style={styles.page}>
-      <StatusBar style="light" />
-      <SafeAreaView style={[styles.header, { backgroundColor: accent }]} edges={['top']}>
-        <View style={styles.headerContent}>
-          <View style={styles.headerRow}>
-            <IconButton
-              icon="back"
-              label="Back"
-              color="#FFFFFF"
-              size={24}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-            />
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {workoutName}
+      <ColorHeader
+        title={workoutName}
+        color={accent}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        right={
+          totalSets > 0 && (
+            <Text style={styles.headerCount}>
+              {doneSets} of {totalSets} sets
             </Text>
-            {totalSets > 0 && (
-              <Text style={styles.headerCount}>
-                {doneSets} of {totalSets} sets
-              </Text>
-            )}
-          </View>
-          {totalSets > 0 && (
-            <View style={styles.segments}>
-              {exercises
-                .filter((state) => state.rows.length > 0)
-                .map(({ item, rows }) => (
-                  <View key={item.id} style={[styles.segment, { flex: rows.length }]}>
-                    <View
-                      style={[
-                        styles.segmentDone,
-                        { width: `${(countDone(rows) / rows.length) * 100}%` },
-                      ]}
-                    />
-                  </View>
-                ))}
-            </View>
-          )}
-        </View>
-      </SafeAreaView>
+          )
+        }
+        segments={exercises
+          .filter((state) => state.rows.length > 0)
+          .map(({ item, rows }) => ({
+            key: item.id,
+            size: rows.length,
+            filled: countDone(rows) / rows.length,
+          }))}
+      />
 
       {error && (
         <Text style={styles.errorBar} accessibilityRole="alert">
@@ -629,33 +609,7 @@ const makeStyles = (theme: AppTheme) => {
     ...shared,
     page: { flex: 1, backgroundColor: theme.background },
     card: { ...shared.card, padding: 18, gap: 10 },
-    header: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
-    headerContent: {
-      width: '100%' as const,
-      maxWidth: 520,
-      alignSelf: 'center' as const,
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 22,
-    },
-    headerRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
-    headerTitle: {
-      flex: 1,
-      minWidth: 0,
-      fontFamily: font.semibold,
-      fontSize: 22,
-      lineHeight: 30,
-      color: '#FFFFFF',
-    },
     headerCount: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: '#FFFFFF' },
-    segments: { flexDirection: 'row' as const, gap: 5, paddingTop: 12, paddingHorizontal: 4 },
-    segment: {
-      height: 8,
-      borderRadius: 4,
-      overflow: 'hidden' as const,
-      backgroundColor: 'rgba(255, 255, 255, 0.3)',
-    },
-    segmentDone: { height: 8, borderRadius: 4, backgroundColor: '#FFFFFF' },
     errorBar: { ...shared.error, textAlign: 'center' as const, padding: 12, paddingBottom: 0 },
     progress: { padding: 12, borderRadius: 14, overflow: 'hidden' as const, backgroundColor: theme.field },
     rest: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 12 },

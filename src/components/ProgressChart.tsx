@@ -9,6 +9,7 @@ type Props = {
   points: ChartPoint[]; // oldest first
   color: string;
   height?: number;
+  description?: string; // read out by screen readers
 };
 
 const PAD_SIDE = 8;
@@ -20,7 +21,12 @@ const TICKS = 3;
 const formatDate = (time: number) =>
   new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-export default function ProgressChart({ points, color, height = 190 }: Props) {
+export default function ProgressChart({
+  points,
+  color,
+  height = 190,
+  description = 'Line chart. Every session is listed below it.',
+}: Props) {
   const theme = useAppTheme();
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -75,7 +81,7 @@ export default function ProgressChart({ points, color, height = 190 }: Props) {
         }
         accessible
         accessibilityRole="image"
-        accessibilityLabel="Line chart. Every session is listed below it."
+        accessibilityLabel={description}
       >
         {width > 0 && (
           <Svg width={width} height={height} pointerEvents="none">

@@ -2,12 +2,14 @@ import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useAuthStore } from '@/state/useAuthStore';
+import { useTutorialStore } from '@/state/useTutorialStore';
 import { font, useAppTheme } from '@/theme/useAppTheme';
 
 export function AuthNavigator() {
   const theme = useAppTheme();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
+  const showWelcome = useTutorialStore((state) => state.showWelcome);
   const initializeSession = useAuthStore((state) => state.initializeSession);
 
   useEffect(() => initializeSession(), [initializeSession]);
@@ -39,12 +41,17 @@ export function AuthNavigator() {
         headerBackButtonDisplayMode: 'minimal',
       }}
     >
-      <Stack.Protected guard={isAuthenticated}>
+      {/* Opens on the first screen that is allowed, so a new account starts on the welcome screen */}
+      <Stack.Protected guard={isAuthenticated && !showWelcome}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="exercise/[id]" />
         <Stack.Screen name="session/[id]" />
         <Stack.Screen name="workout" />
         <Stack.Screen name="workout/[id]" />
+      </Stack.Protected>
+      <Stack.Protected guard={isAuthenticated}>
+        <Stack.Screen name="welcome" />
+        <Stack.Screen name="tutorial/[part]" />
       </Stack.Protected>
       <Stack.Protected guard={!isAuthenticated}>
         <Stack.Screen name="login" />
