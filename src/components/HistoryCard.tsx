@@ -39,7 +39,7 @@ export default function HistoryCard({
         style={styles.header}
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        aria-expanded={expanded}
       >
         <View style={[styles.date, { backgroundColor: color }]}>
           <Text style={styles.day}>{date.getDate()}</Text>

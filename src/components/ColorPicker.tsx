@@ -32,7 +32,7 @@ export default function ColorPicker({ value, onChange, disabled }: Props) {
               backgroundColor: color.fill,
             }}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected, disabled }}
+            aria-checked={selected}
             accessibilityLabel={color.label}
           >
             {selected && <LineIcon name="check" color="#FFFFFF" size={26} strokeWidth={2.2} />}

@@ -15,6 +15,7 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 - Share a personal friend code, send and respond to friend requests, and view accepted friends.
 - On Android, log complete workouts without a connection. They sync to Supabase later.
 - Set a weekly workout goal, track your streak, and compare streaks with friends.
+- Follow a short tutorial after creating an account, or replay any part of it from Profile.
 
 ## Requirements
 

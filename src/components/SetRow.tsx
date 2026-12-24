@@ -93,7 +93,7 @@ export default function SetRow({
           style={[styles.check, styles.ring, done && { borderWidth: 0, backgroundColor: color }]}
           onPress={onToggle}
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
+          aria-checked={done}
           accessibilityLabel={`Set ${setNumber} done`}
         >
           <LineIcon

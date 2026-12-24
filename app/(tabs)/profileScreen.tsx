@@ -578,7 +578,7 @@ function CollapsibleSection({
         style={styles.sectionHeader}
         onPress={toggleExpanded}
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        aria-expanded={expanded}
       >
         <Text style={[styles.itemTitle, styles.fill]}>{title}</Text>
         {note && <Text style={styles.note}>{note}</Text>}

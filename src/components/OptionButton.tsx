@@ -26,7 +26,7 @@ export default function OptionButton({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={role}
-      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       accessibilityLabel={accessibilityLabel}
     >
       <Text style={[styles.text, selected && styles.selectedText]}>{label}</Text>
