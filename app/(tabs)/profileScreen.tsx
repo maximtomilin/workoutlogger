@@ -7,9 +7,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import LineIcon from '@/components/LineIcon';
+import OptionButton from '@/components/OptionButton';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
 import {
@@ -27,8 +29,11 @@ import {
 } from '@/services/streakService';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useSettingsStore } from '@/state/useSettingsStore';
+import { useTutorialStore } from '@/state/useTutorialStore';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import PartRow from '@/tutorial/PartRow';
+import { TUTORIAL_PARTS } from '@/tutorial/parts';
 
 const WEEK_DAYS = [
   { value: 1, label: 'Mon' },
@@ -285,38 +290,20 @@ export default function ProfileScreen() {
           )}
 
           <View style={styles.options}>
-            <Pressable
-              style={[styles.option, goalMode === 'scheduled_days' && styles.optionSelected]}
+            <OptionButton
+              label="Choose days"
+              role="radio"
+              selected={goalMode === 'scheduled_days'}
               onPress={() => changeGoalMode('scheduled_days')}
               disabled={loadingStreak || savingStreak}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: goalMode === 'scheduled_days' }}
-            >
-              <Text
-                style={[
-                  styles.optionText,
-                  goalMode === 'scheduled_days' && styles.optionTextSelected,
-                ]}
-              >
-                Choose days
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.option, goalMode === 'weekly_target' && styles.optionSelected]}
+            />
+            <OptionButton
+              label="Weekly target"
+              role="radio"
+              selected={goalMode === 'weekly_target'}
               onPress={() => changeGoalMode('weekly_target')}
               disabled={loadingStreak || savingStreak}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: goalMode === 'weekly_target' }}
-            >
-              <Text
-                style={[
-                  styles.optionText,
-                  goalMode === 'weekly_target' && styles.optionTextSelected,
-                ]}
-              >
-                Weekly target
-              </Text>
-            </Pressable>
+            />
           </View>
 
           {goalMode === 'scheduled_days' ? (
@@ -325,24 +312,16 @@ export default function ProfileScreen() {
                 Pick your usual days. Workouts on other days still count toward the goal.
               </Text>
               <View style={styles.options}>
-                {WEEK_DAYS.map((day) => {
-                  const selected = selectedDays.includes(day.value);
-                  return (
-                    <Pressable
-                      key={day.value}
-                      style={[styles.option, selected && styles.optionSelected]}
-                      onPress={() => toggleDay(day.value)}
-                      disabled={loadingStreak || savingStreak}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected }}
-                      accessibilityLabel={day.label}
-                    >
-                      <Text style={[styles.optionText, selected && styles.optionTextSelected]}>
-                        {day.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {WEEK_DAYS.map((day) => (
+                  <OptionButton
+                    key={day.value}
+                    label={day.label}
+                    role="checkbox"
+                    selected={selectedDays.includes(day.value)}
+                    onPress={() => toggleDay(day.value)}
+                    disabled={loadingStreak || savingStreak}
+                  />
+                ))}
               </View>
               <Text style={styles.note}>
                 Weekly goal: {selectedDays.length} {selectedDays.length === 1 ? 'workout' : 'workouts'}
@@ -353,28 +332,19 @@ export default function ProfileScreen() {
               <Text style={styles.note}>How many times per week?</Text>
               <View style={styles.options}>
                 {[1, 2, 3, 4, 5, 6, 7].map((count) => (
-                  <Pressable
+                  <OptionButton
                     key={count}
-                    style={[styles.option, weeklyGoal === count && styles.optionSelected]}
+                    label={String(count)}
+                    role="radio"
+                    selected={weeklyGoal === count}
                     onPress={() => {
                       setWeeklyGoal(count);
                       setStreakError(null);
                       setStreakMessage(null);
                     }}
                     disabled={loadingStreak || savingStreak}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: weeklyGoal === count }}
                     accessibilityLabel={`${count} ${count === 1 ? 'workout' : 'workouts'} per week`}
-                  >
-                    <Text
-                      style={[
-                        styles.optionText,
-                        weeklyGoal === count && styles.optionTextSelected,
-                      ]}
-                    >
-                      {count}
-                    </Text>
-                  </Pressable>
+                  />
                 ))}
               </View>
             </>
@@ -395,26 +365,18 @@ export default function ProfileScreen() {
           onExpand={() => setFriendView('list')}
         >
           <View style={styles.options}>
-            <Pressable
-              style={[styles.option, friendView === 'find' && styles.optionSelected]}
+            <OptionButton
+              label="Find by code"
+              role="radio"
+              selected={friendView === 'find'}
               onPress={() => setFriendView('find')}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: friendView === 'find' }}
-            >
-              <Text style={[styles.optionText, friendView === 'find' && styles.optionTextSelected]}>
-                Find by code
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.option, friendView === 'list' && styles.optionSelected]}
+            />
+            <OptionButton
+              label="Friend list"
+              role="radio"
+              selected={friendView === 'list'}
               onPress={() => setFriendView('list')}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: friendView === 'list' }}
-            >
-              <Text style={[styles.optionText, friendView === 'list' && styles.optionTextSelected]}>
-                Friend list
-              </Text>
-            </Pressable>
+            />
           </View>
 
           {friendView === 'find' ? (
@@ -515,6 +477,8 @@ export default function ProfileScreen() {
           {friendMessage && <Text style={styles.success}>{friendMessage}</Text>}
         </CollapsibleSection>
 
+        <TutorialSection />
+
         <View style={[styles.card, styles.settingRow]}>
           <Text style={styles.itemTitle}>Dark mode</Text>
           <ThemedSwitch value={darkMode} onValueChange={setDarkMode} label="Dark mode" />
@@ -528,12 +492,73 @@ export default function ProfileScreen() {
   );
 }
 
+function TutorialSection() {
+  const router = useRouter();
+  const styles = useAppStyles(makeStyles);
+  const finished = useTutorialStore((state) => state.finished);
+  const finishedCount = TUTORIAL_PARTS.filter((part) => finished.includes(part.id)).length;
+
+  return (
+    <CollapsibleSection
+      title="Tutorial"
+      note={`${finishedCount} of ${TUTORIAL_PARTS.length} done`}
+    >
+      <View style={styles.row}>
+        <Text style={[styles.note, styles.fill]}>Start with any part you like.</Text>
+        <StyledButton
+          label="Play all"
+          variant="secondary"
+          onPress={() =>
+            router.push({
+              pathname: '/tutorial/[part]',
+              params: { part: TUTORIAL_PARTS[0].id, from: 'profile' },
+            })
+          }
+        />
+      </View>
+      <View>
+        {TUTORIAL_PARTS.map((part, index) => {
+          const done = finished.includes(part.id);
+          return (
+            <PartRow
+              key={part.id}
+              part={part}
+              note={
+                done
+                  ? 'Done, tap to see it again'
+                  : `${part.steps.length} ${part.steps.length === 1 ? 'step' : 'steps'}`
+              }
+              finished={done}
+              divider={index > 0}
+              onPress={() =>
+                router.push({
+                  pathname: '/tutorial/[part]',
+                  params: { part: part.id, from: 'profile', only: 'true' },
+                })
+              }
+            />
+          );
+        })}
+      </View>
+      {__DEV__ && (
+        <StyledButton
+          label="Show Welcome (development only)"
+          variant="plain"
+          onPress={() => router.push('/welcome')}
+        />
+      )}
+    </CollapsibleSection>
+  );
+}
+
 function CollapsibleSection({
   title,
+  note,
   children,
   onExpand,
 }: {
   title: string;
+  note?: string; // next to the arrow
   children: ReactNode;
   onExpand?: () => void;
 }) {
@@ -555,7 +580,8 @@ function CollapsibleSection({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
       >
-        <Text style={styles.itemTitle}>{title}</Text>
+        <Text style={[styles.itemTitle, styles.fill]}>{title}</Text>
+        {note && <Text style={styles.note}>{note}</Text>}
         <View style={expanded && styles.flipped}>
           <LineIcon name="down" color={theme.secondaryText} />
         </View>
@@ -591,7 +617,7 @@ const makeStyles = (theme: AppTheme) => {
       minHeight: 60,
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
-      justifyContent: 'space-between' as const,
+      gap: 10,
     },
     flipped: { transform: [{ rotate: '180deg' }] },
     sectionContent: { gap: 14, paddingBottom: 20 },
@@ -603,18 +629,6 @@ const makeStyles = (theme: AppTheme) => {
     },
     inlineInput: { ...shared.input, flex: 1, minWidth: 0 },
     options: { flexDirection: 'row' as const, gap: 6 },
-    option: {
-      flex: 1,
-      minWidth: 0,
-      height: 44,
-      borderRadius: 22,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-      backgroundColor: theme.field,
-    },
-    optionSelected: { backgroundColor: theme.primary },
-    optionText: { fontFamily: font.semibold, fontSize: 13, lineHeight: 20, color: theme.text },
-    optionTextSelected: { color: theme.primaryText },
     friendCode: {
       fontFamily: font.semibold,
       fontSize: 24,

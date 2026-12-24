@@ -46,17 +46,18 @@ export default function WelcomeScreen() {
             />
           ))}
         </View>
-
-        <View style={styles.buttons}>
-          <StyledButton
-            label="Start the tutorial"
-            size="large"
-            onPress={() => start(TUTORIAL_PARTS[0].id)}
-          />
-          <StyledButton label="Skip tutorial" size="large" variant="secondary" onPress={skip} />
-          <Text style={[styles.note, styles.later]}>You can find it later in Profile.</Text>
-        </View>
       </ScrollView>
+
+      {/* Outside the list, so skipping is always possible without scrolling */}
+      <View style={styles.buttons}>
+        <StyledButton
+          label="Start the tutorial"
+          size="large"
+          onPress={() => start(TUTORIAL_PARTS[0].id)}
+        />
+        <StyledButton label="Skip tutorial" size="large" variant="secondary" onPress={skip} />
+        <Text style={[styles.note, styles.later]}>You can find it later in Profile.</Text>
+      </View>
     </SafeAreaView>
   );
 }
@@ -65,11 +66,11 @@ const makeStyles = (theme: AppTheme) => {
   const shared = sharedStyles(theme);
   return {
     ...shared,
-    page: { flexGrow: 1, padding: 16, paddingTop: 24, gap: 20 },
+    page: { padding: 16, paddingTop: 24, gap: 20 },
     intro: { paddingHorizontal: 4, gap: 8 },
     text: { ...shared.body, lineHeight: 24, color: theme.secondaryText },
     parts: { ...shared.card, paddingVertical: 6, paddingHorizontal: 18 },
-    buttons: { marginTop: 'auto' as const, gap: 10 },
+    buttons: { padding: 16, paddingTop: 8, gap: 10 },
     later: { marginTop: 4, textAlign: 'center' as const },
   };
 };

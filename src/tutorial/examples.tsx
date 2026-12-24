@@ -429,7 +429,7 @@ const makeStyles = (theme: AppTheme) => {
       flexDirection: 'row' as const,
       flexWrap: 'wrap' as const,
       alignItems: 'center' as const,
-      gap: 8,
+      gap: 6,
     },
     field: {
       minHeight: 44,
@@ -439,7 +439,7 @@ const makeStyles = (theme: AppTheme) => {
       justifyContent: 'center' as const,
       backgroundColor: theme.field,
     },
-    smallField: { minWidth: 52, paddingHorizontal: 4, alignItems: 'center' as const },
+    smallField: { minWidth: 46, paddingHorizontal: 4, alignItems: 'center' as const },
     button: {
       minHeight: 44,
       borderRadius: 27,
