@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://workout.maximtomilin-api.link/:path*",
+      "permanent": false
+    }
+  ]
+}
