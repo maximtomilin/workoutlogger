@@ -120,14 +120,57 @@ Database changes are applied when the server starts again.
 
 ## Copy the data from Supabase
 
-This only reads from Supabase. It needs an empty database, so do it before anyone signs up.
+This only reads from Supabase. It needs an empty database. If the phone already has accounts, see [Copy it again](#copy-it-again).
 
 1. In Supabase, open **Connect** and copy the **Session pooler** connection string into `SUPABASE_DB_URL`, with your database password.
-2. Under **Database Settings > SSL Configuration**, download the certificate and put its path in `SUPABASE_CA_FILE`.
+2. Under **Database Settings > SSL Configuration**, download the certificate. If you did that on a laptop, copy it to the phone:
+
+   - In Termux, run `pkg install openssh`, choose a password with `passwd`, and start `sshd`. `whoami` shows your user name.
+   - On the laptop, on the same Wi-Fi, run this with your own file name, user name and the phone's IP address. Termux uses port 8022.
+
+     ```sh
+     scp -P 8022 supabase.crt user@192.168.0.10:supabase.crt
+     ```
+
+   - In Termux, run `pkill sshd` when it is done.
+
+   Put the full path in `.env`, because `~` doesn't work there: `SUPABASE_CA_FILE=/data/data/com.termux/files/home/supabase.crt`.
 3. Run `npm run import-supabase`. It copies everything or nothing, and shows the number of rows.
 4. Remove both lines from `.env`.
 
 People keep their password and sign in once more.
+
+### Copy it again
+
+Do this to replace the data on the phone with the newest data from Supabase, such as right before the switch. **Everything that was only saved on the phone's server is lost**, including new accounts and workouts.
+
+1. Put `SUPABASE_DB_URL` and `SUPABASE_CA_FILE` back in `.env`.
+2. Stop the server, set the current database aside, and import into a new one. Run these one at a time, and stop if one fails.
+
+   ```sh
+   cd ~/workoutlogger/server
+   sv stop workout-api
+   psql postgres -c 'alter database workoutlogger rename to workoutlogger_old'
+   createdb --owner=workoutlogger workoutlogger
+   npm run import-supabase
+   sv start workout-api
+   ```
+
+   If the server runs with `npm start` instead, stop it with Ctrl+C and leave out the two `sv` commands.
+
+3. Sign in and check that your workouts are there. Only then delete the old database, which can't be undone, and remove both lines from `.env`:
+
+   ```sh
+   dropdb workoutlogger_old
+   ```
+
+If the import fails, you can go back to the old database. This deletes the new one, so check the name:
+
+```sh
+dropdb workoutlogger
+psql postgres -c 'alter database workoutlogger_old rename to workoutlogger'
+sv start workout-api
+```
 
 ## Backups
 
