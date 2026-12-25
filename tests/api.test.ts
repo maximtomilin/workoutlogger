@@ -32,7 +32,8 @@ beforeEach(async () => {
     '/exercises': (token) => json([token]),
   };
   vi.stubGlobal('fetch', async (url: string, { headers }: { headers: Record<string, string> }) =>
-    answers[url.replace('/api', '')](headers.Authorization ?? null)
+    // The APK build sets the full address of the API
+    answers[new URL(url, 'http://localhost').pathname.replace('/api', '')](headers.Authorization ?? null)
   );
   await auth.signIn('me@example.com', 'password');
 });
