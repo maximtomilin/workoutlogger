@@ -3,6 +3,7 @@ name: Android test APK
 # Builds an app you can install directly on a phone. Each push to main also publishes it on the
 # releases page. It is signed with the shared Android test key, which is the same in every build, so
 # each one installs over the last. A build signed with another key (such as Google Play's) can't.
+# Run on any other branch, it builds "Workout Logger Test", which installs next to the real app.
 on:
   push:
     branches: [main, android-offline]
@@ -37,7 +38,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: Set the app version from the run number
+      - name: Set the app version, and the name of a test app
         id: version
         # Android refuses to install a lower versionCode over a higher one, so it has to keep rising.
         run: |
@@ -47,6 +48,12 @@ jobs:
             const run = Number(process.env.GITHUB_RUN_NUMBER);
             app.expo.version = app.expo.version.split(".").slice(0, 2).concat(run).join(".");
             app.expo.android.versionCode = run;
+            if (process.env.GITHUB_REF !== "refs/heads/main") {
+              // Android sees this as another app, so it never replaces the real one or its workouts
+              app.expo.name += " Test";
+              app.expo.scheme += "-test";
+              app.expo.android.package += ".test";
+            }
             fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${app.expo.version}\n`);
           '
