@@ -23,7 +23,7 @@ To test against a real Postgres server, set `TEST_DATABASE_URL` to a user that m
 
 ## Set it up on the phone
 
-Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux app from F-Droid or GitHub.
+Run these steps in Termux. Use the Termux app from F-Droid or GitHub.
 
 1. In Android's settings, turn off battery optimisation for Termux. In Developer options, turn on **Disable child process restrictions**. Otherwise Android may stop the server.
 
@@ -70,7 +70,7 @@ Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux a
 
 5. Start it with `npm start`. In a second Termux session, `curl http://127.0.0.1:3000/api/health` should answer `{"status":"ok"}`. Open `http://127.0.0.1:3000` in the phone's browser to see the web app. Stop the server with Ctrl+C.
 
-6. Keep it running in the background:
+6. Keep it running in the background. First stop `npm start` with Ctrl+C if it still runs. Two servers can't share port 3000, and the second one fails with `EADDRINUSE`.
 
    ```sh
    service=$PREFIX/var/service/workout-api
@@ -94,7 +94,7 @@ Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux a
 
 ## Give it a public address
 
-1. In the Cloudflare dashboard, open **Networking > Tunnels** and create a tunnel. Copy only the long token from the install command it shows.
+1. In the Cloudflare dashboard, open **Networking > Tunnels** and create a tunnel. It shows an install command. Copy only the long token in it, which starts with `eyJ`. It is the same for every operating system you can pick there.
 2. Save the token on the phone and start the tunnel:
 
    ```sh
@@ -104,7 +104,7 @@ Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux a
    sv-enable cloudflared
    ```
 
-3. In the tunnel, choose **Add route > Published application**. Enter `workout` as the subdomain, pick your domain, and use `http://localhost:3000` as the service URL.
+3. In the tunnel, choose **Add route > Published application**. Enter `workout` as the subdomain, pick your domain, and use `http://localhost:3000` as the service URL. It must be `http`, not `https`, or you get a "Bad gateway" error. Visitors still use `https`: Cloudflare takes care of that.
 4. Open `https://workout.<your domain>` in a browser on another device. That is the web app, and `/api/health` behind it is the API.
 
 Leave `HOST` at `127.0.0.1`. The tunnel connects from the phone itself, so no router port has to be open.
