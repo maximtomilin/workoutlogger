@@ -1,6 +1,6 @@
 name: Docker images
 
-# Builds the frontend and backend images, starts everything and tries it out. On main, the images are
+# Builds the images, starts everything and tries it out. On main, the images are
 # then published, so the server only has to download them. "docker-setup" only runs the checks.
 on:
   push:
@@ -53,7 +53,7 @@ jobs:
         run: |
           echo "DB_PASSWORD=$(openssl rand -hex 24)" >> .env
           echo "JWT_SECRET=$(openssl rand -hex 48)" >> .env
-      - run: docker compose build
+      - run: docker compose --profile backup build
       - run: docker compose up --detach --wait --wait-timeout 120
       - run: sh smoke-test.sh
       - name: Show the logs
@@ -65,7 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          for name in frontend backend; do
+          for name in frontend backend backup; do
             image=ghcr.io/maximtomilin/workoutlogger-$name
             docker tag "$image:$GITHUB_SHA" "$image:latest"
             docker push "$image:$GITHUB_SHA"

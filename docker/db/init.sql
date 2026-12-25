@@ -6,5 +6,10 @@ create role anon nologin admin workoutlogger;
 create role authenticated nologin admin workoutlogger;
 create database workoutlogger owner workoutlogger;
 
+-- For the live copy on the phone. It can read everything, and can't sign in until it has a password.
+create role live_copy login replication bypassrls in role pg_read_all_data;
+\connect workoutlogger
+create publication live_copy for all tables;
+
 -- The superuser then only works from inside the container
 alter role postgres password null;

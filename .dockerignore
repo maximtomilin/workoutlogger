@@ -11,6 +11,7 @@
 !package-lock.json
 !tsconfig.json
 !docker/frontend/nginx.conf
+!server/backup.sh
 !server/migrations
 !server/src
 !server/package.json

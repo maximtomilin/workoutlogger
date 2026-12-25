@@ -3,7 +3,8 @@
 #   sh backup.sh        make one now
 #   sh backup.sh daily  keep running and make one every day, for the background service
 set -eu
-cd "$(dirname "$0")"
+script=$(realpath "$0")
+cd "${BACKUP_FOLDER:-$(dirname "$0")}" # Docker keeps the password and settings in another folder
 
 database=workoutlogger
 drive="gdrive:Workout Logger backups"
@@ -32,14 +33,14 @@ backup() {
 if [ "${1:-}" = daily ]; then
   while true; do
     if [ "$(cat "$last" 2>/dev/null)" != "$(date +%Y-%m-%d)" ]; then
-      sh backup.sh || echo "The backup failed. Trying again in an hour."
+      sh "$script" || echo "The backup failed. Trying again in an hour."
     fi
     sleep 3600
   done
 fi
 
 if [ ! -s "$password" ]; then
-  echo "server/$password is missing. The setup guide shows how to make it."
+  echo "$PWD/$password is missing. The setup guide shows how to make it."
   exit 1
 fi
 backup

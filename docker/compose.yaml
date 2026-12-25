@@ -41,6 +41,11 @@ services:
 
   db:
     image: postgres:18-trixie # a newer main version can't read the files of an older one
+    # The first setting allows a live copy. The second limits what is kept for a phone that is away,
+    # so it can't fill the disk. After that, the phone starts a new copy by itself.
+    command: postgres -c wal_level=logical -c max_slot_wal_keep_size=1GB
+    ports:
+      - 127.0.0.1:5433:5432 # only for this machine, the live copy comes in through SSH
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Add it to docker/.env} # init.sql removes it again
       DB_PASSWORD: ${DB_PASSWORD}
@@ -53,6 +58,25 @@ services:
       interval: 30s
       start_period: 60s
       start_interval: 1s
+    restart: unless-stopped
+    logging: *logging
+
+  backup:
+    image: ghcr.io/maximtomilin/workoutlogger-backup:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: docker/backup/Dockerfile
+    profiles: [backup] # only starts when .env turns it on
+    init: true
+    environment:
+      PGHOST: db
+      PGUSER: workoutlogger
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backup-data:/backup
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
     logging: *logging
 
