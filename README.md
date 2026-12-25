@@ -96,3 +96,7 @@ src/
   services/     Data access and workout exports
   types/        Application data types
 ```
+
+## Own backend
+
+[`server/`](server/README.md) holds a Node.js API that can replace Supabase. The app doesn't use it yet.
