@@ -1,5 +1,5 @@
 #!/bin/sh
-# Gets the newest server and web app, and restarts the server if it runs in the background.
+# Gets the newest server and web app, and restarts what runs in the background.
 set -eu
 
 # In a function, because "git pull" can replace this file while it runs
@@ -18,10 +18,12 @@ update() {
   rm -rf web
   mv web.new web
 
-  service="${PREFIX:-}/var/service/workout-api"
-  if [ -d "$service" ]; then
-    sv restart "$service"
-  fi
+  for name in workout-api workout-backup; do
+    service="${PREFIX:-}/var/service/$name"
+    if [ -d "$service" ]; then
+      sv restart "$service"
+    fi
+  done
   echo "Up to date."
 }
 

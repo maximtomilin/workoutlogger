@@ -14,9 +14,11 @@ Run these in `server/`, with Node.js 22.18 or newer.
 | Command | Description |
 | --- | --- |
 | `npm start` | Start the server |
-| `sh update.sh` | Get the newest server and web app, and restart the server if it runs in the background |
+| `sh update.sh` | Get the newest server and web app, and restart what runs in the background |
 | `npm test` | Run the tests (no database needed) |
 | `npm run typecheck` | Check the TypeScript types |
+| `sh backup.sh` | Put an encrypted copy of the database in Google Drive |
+| `sh restore.sh <file>` | Put a backup back |
 | `npm run import-supabase` | Copy all accounts and data from Supabase into an empty database |
 
 To test against a real Postgres server, set `TEST_DATABASE_URL` to a user that may create databases and roles.
@@ -172,14 +174,87 @@ psql postgres -c 'alter database workoutlogger_old rename to workoutlogger'
 sv start workout-api
 ```
 
-## Backups
+## Daily backup to Google Drive
 
-There is no automatic backup yet. Set one up before real data depends on this server. This makes an encrypted copy by hand, which then has to be moved off the phone:
+Once a day the phone makes a copy of the database, encrypts it and puts it in the folder **Workout Logger backups** in your Google Drive. Google can't read it. After each new backup, the ones older than 30 days go to Drive's trash.
 
-```sh
-pkg install gnupg
-pg_dump --format=custom workoutlogger | gpg --symmetric --output backup.dump.gpg
-```
+### Set it up
+
+Step 3 is easiest on a laptop on the same Wi-Fi as the phone, because signing in to Google needs a browser.
+
+1. In Termux, get the newest version and the programs:
+
+   ```sh
+   cd ~/workoutlogger/server
+   sh update.sh
+   pkg install gnupg rclone openssh
+   ```
+
+2. Make the password that encrypts the backups:
+
+   ```sh
+   (umask 077; node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))" > backup-password)
+   cat backup-password
+   ```
+
+   **Save it in your password manager, not only on the phone.** Without it nobody can open the backups, and if the phone breaks, its copy is gone too. Never commit it.
+
+3. Give the phone access to Google Drive. rclone, the program that uploads the files, needs its own registration at Google. This is free.
+
+   1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project, for example `workout-backup`.
+   2. Search for **Google Drive API** and enable it.
+   3. Open **Google Auth Platform** and click **Get started**. Enter an app name, choose your own email address, and choose **External** as the audience.
+   4. Under **Audience**, click **Publish app** and confirm. If you skip this, Google ends the access after 7 days and the backups stop. If the button is grey, first fill in the home page and privacy policy links under **Branding**.
+   5. Under **Clients**, create a client of the type **Desktop app**. Keep the client ID and client secret for the next step.
+   6. If you use SSH, connect again from the laptop with this command, with your own user name and the phone's IP address. It lets the laptop's browser reach rclone on the phone:
+
+      ```sh
+      ssh -p 8022 -L localhost:53682:localhost:53682 user@192.168.0.10
+      ```
+
+   7. In that window, run this with your own ID and secret:
+
+      ```sh
+      rclone config create gdrive drive scope=drive.file client_id=YOUR_ID client_secret=YOUR_SECRET
+      ```
+
+      It shows a link that starts with `http://127.0.0.1:53682/auth`. Open it in the laptop's browser and sign in to Google. If the phone opens its own browser instead, you can sign in there. Google may warn that the app isn't verified. That is your own registration, so choose **Advanced** and continue.
+
+   With `scope=drive.file`, the phone can only see the files it uploaded itself, not the rest of your Drive.
+
+4. Make the first backup, and check that the file is in Google Drive:
+
+   ```sh
+   cd ~/workoutlogger/server
+   sh backup.sh
+   ```
+
+5. Make one every day from now on:
+
+   ```sh
+   service=$PREFIX/var/service/workout-backup
+   mkdir -p $service/log
+   ln -sf $PREFIX/share/termux-services/svlogger $service/log/run
+   printf '#!%s/bin/sh\ncd ~/workoutlogger/server\nexec sh backup.sh daily 2>&1\n' $PREFIX > $service/run
+   chmod 700 $service/run
+   sleep 10
+   sv-enable workout-backup
+   ```
+
+Nothing warns you when backups stop, so look at the newest date in the Drive folder now and then. When a backup fails, it tries again every hour. The reason is in `$PREFIX/var/log/sv/workout-backup/current`.
+
+### Put a backup back
+
+1. On a new phone, first follow [Set it up on the phone](#set-it-up-on-the-phone) up to step 4, install `gnupg`, and put the password from your password manager in `server/backup-password`. You can use a new `JWT_SECRET`. People stay signed in.
+2. Download the backup from Google Drive and copy it to the phone, for example with `scp -P 8022`, as with the certificate above.
+3. Restore it:
+
+   ```sh
+   cd ~/workoutlogger/server
+   sh restore.sh ~/workoutlogger-2027-01-31-120000.dump.gpg
+   ```
+
+The current database isn't deleted, but renamed. `psql --list` shows its new name. Delete it with `dropdb` once you're sure you don't need it.
 
 ## Not included
 
