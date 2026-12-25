@@ -64,7 +64,7 @@ Do this before anyone makes an account here: the database has to be empty. Anyth
 
 ## Give it the public address
 
-Make a **new** tunnel. With the phone's token, Cloudflare would send visitors to the phone and this computer in turn, each with its own database.
+Make a **new** tunnel. With the phone's token, Cloudflare would send visitors to either the phone or this computer, each with its own database.
 
 1. In the Cloudflare dashboard, open **Networking > Tunnels**, create a tunnel and copy the token, which starts with `eyJ`.
 2. In `.env`, remove the `#` from `COMPOSE_PROFILES=tunnel` and `TUNNEL_TOKEN=`, and add the token. Then run `docker compose up --detach`.
