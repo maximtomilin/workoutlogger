@@ -19,6 +19,7 @@ const app = await buildApp({
   db,
   jwtSecret,
   allowedOrigins: (process.env.ALLOWED_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
+  trustProxy: process.env.TRUST_PROXY,
   logger: true,
 });
 await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 3000) });

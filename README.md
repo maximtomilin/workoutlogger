@@ -95,5 +95,6 @@ src/
   services/     Data access and workout exports
   types/        Application data types
 server/         API, database migrations and setup guide
+docker/         Containers to host everything on a Linux computer, with a setup guide
 supabase/       The first database migrations, which the server also uses
 ```

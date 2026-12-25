@@ -1,0 +1,70 @@
+# The whole app on one machine. Setup guide: README.md in this folder.
+name: workoutlogger
+
+services:
+  frontend:
+    image: ghcr.io/maximtomilin/workoutlogger-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: docker/frontend/Dockerfile
+    ports:
+      - 127.0.0.1:8080:8080 # only for this machine, visitors come in through the tunnel
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8080/
+      interval: 30s
+      start_period: 10s
+      start_interval: 1s
+    restart: unless-stopped
+    logging: &logging
+      driver: local # removes old logs by itself
+
+  backend:
+    image: ghcr.io/maximtomilin/workoutlogger-backend:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: docker/backend/Dockerfile
+    environment:
+      DATABASE_URL: postgres://workoutlogger:${DB_PASSWORD:?Add it to docker/.env}@db:5432/workoutlogger
+      JWT_SECRET: ${JWT_SECRET:?Add it to docker/.env}
+      # The frontend and the tunnel have private addresses and pass on the visitor's real one
+      TRUST_PROXY: loopback, uniquelocal
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: node -e "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(Number(!r.ok)))"
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+    logging: *logging
+
+  db:
+    image: postgres:18-trixie # a newer main version can't read the files of an older one
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Add it to docker/.env} # init.sql removes it again
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # Over the network, because Postgres doesn't listen there until init.sql is done
+      test: pg_isready --host=127.0.0.1 --username=postgres
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+    logging: *logging
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel] # only starts when .env turns it on
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [frontend]
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  db-data:

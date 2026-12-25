@@ -1,0 +1,73 @@
+name: Docker images
+
+# Builds the frontend and backend images, starts everything and tries it out. On main, the images are
+# then published, so the server only has to download them. "docker-setup" only runs the checks.
+on:
+  push:
+    branches: [main, docker-setup]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        folder: [., server]
+    defaults:
+      run:
+        working-directory: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the same as in the images
+          cache: npm
+          cache-dependency-path: ${{ matrix.folder }}/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  images:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # to publish the images
+    defaults:
+      run:
+        working-directory: docker
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make passwords for this run
+        run: |
+          echo "DB_PASSWORD=$(openssl rand -hex 24)" >> .env
+          echo "JWT_SECRET=$(openssl rand -hex 48)" >> .env
+      - run: docker compose build
+      - run: docker compose up --detach --wait --wait-timeout 120
+      - run: sh smoke-test.sh
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
+      - name: Publish the images
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for name in frontend backend; do
+            image=ghcr.io/maximtomilin/workoutlogger-$name
+            docker tag "$image:$GITHUB_SHA" "$image:latest"
+            docker push "$image:$GITHUB_SHA"
+            docker push "$image:latest"
+          done

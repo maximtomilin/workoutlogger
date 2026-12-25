@@ -17,15 +17,22 @@ export type AppOptions = {
   jwtSecret: string;
   allowedOrigins: string[]; // other web addresses that may call the API
   webFolder?: string;
+  trustProxy?: string; // where a tunnel or proxy may pass on the visitor's real address from
   logger?: boolean;
 };
 
 // The API under /api, and the web app everywhere else
-export async function buildApp({ db, jwtSecret, allowedOrigins, webFolder, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({
+  db,
+  jwtSecret,
+  allowedOrigins,
+  webFolder,
+  trustProxy = 'loopback', // the tunnel runs on this device
+  logger = false,
+}: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
-    // The tunnel runs on this device and passes on the visitor's real address
-    trustProxy: 'loopback',
+    trustProxy,
     // Refuse wrong input instead of changing it, such as null becoming 0
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
