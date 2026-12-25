@@ -25,18 +25,27 @@ Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux a
 
 1. In Android's settings, turn off battery optimisation for Termux. In Developer options, turn on **Disable child process restrictions**. Otherwise Android may stop the server.
 
-2. Install the programs, then close and reopen Termux:
+2. Install the programs:
 
    ```sh
    pkg upgrade
    pkg install nodejs-lts postgresql cloudflared git termux-services
    ```
 
-3. Create the database. Choose a long password when asked and keep it for step 4. The first command makes other apps on the phone need a password.
+   Then type `exit` in every open Termux session and open Termux again. Only leaving the app is not enough: background services work from the next new session. `echo $SVDIR` should now show a path ending in `/var/service`. If it shows nothing, `sv-enable` fails with "unable to change to service directory".
+
+3. Create the database files and start Postgres. Run `initdb` only once. Its options make other apps on the phone need a password.
 
    ```sh
    initdb -D $PREFIX/var/lib/postgresql --auth-local=trust --auth-host=scram-sha-256
    sv-enable postgres
+   ```
+
+   Wait a few seconds and run `pg_isready`. Continue only when it says `accepting connections`. If it doesn't, look in `$PREFIX/var/log/sv/postgres/current`.
+
+   Then create the user and its database. Choose a long password when asked and keep it for step 4.
+
+   ```sh
    createuser --createrole --pwprompt workoutlogger
    createdb --owner=workoutlogger workoutlogger
    ```
@@ -62,10 +71,11 @@ Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux a
    ln -sf $PREFIX/share/termux-services/svlogger $service/log/run
    printf '#!%s/bin/sh\ncd ~/workoutlogger/server\nexec node --env-file=.env src/main.ts 2>&1\n' $PREFIX > $service/run
    chmod 700 $service/run
+   sleep 10
    sv-enable workout-api
    ```
 
-   The log is in `$PREFIX/var/log/sv/workout-api/current`.
+   The pause gives Termux time to notice the new service. `sv status workout-api` should start with `run:`. The log is in `$PREFIX/var/log/sv/workout-api/current`.
 
 7. To start everything after a restart, install Termux:Boot from the same place as Termux and open it once. Then create `~/.termux/boot/start-services`:
 
