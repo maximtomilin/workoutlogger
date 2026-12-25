@@ -1,66 +1,30 @@
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import type { LoggedSet, NewLoggedSet } from './../types';
 
-export async function getSetsForSession(sessionId: string): Promise<LoggedSet[]> {
-  const { data, error } = await supabase
-    .from('logged_sets')
-    .select('*')
-    .eq('session_id', sessionId)
-    .order('exercise_id')
-    .order('set_number');
-  if (error) throw error;
-  return data;
+export function getSetsForSession(sessionId: string): Promise<LoggedSet[]> {
+  return api.get(`/sessions/${sessionId}/sets`);
 }
 
-export async function logSet(set: NewLoggedSet): Promise<LoggedSet> {
-  const { data, error } = await supabase.from('logged_sets').insert(set).select().single();
-  if (error) throw error;
-  return data;
+export function logSet({ session_id, ...set }: NewLoggedSet): Promise<LoggedSet> {
+  return api.post(`/sessions/${session_id}/sets`, set);
 }
 
-export async function updateSet(
+export function updateSet(
   id: string,
   changes: Partial<Pick<LoggedSet, 'reps' | 'weight_kg'>>
 ): Promise<LoggedSet> {
-  const { data, error } = await supabase
-    .from('logged_sets')
-    .update(changes)
-    .eq('id', id)
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
+  return api.patch(`/sets/${id}`, changes);
 }
 
-export async function deleteSet(id: string): Promise<void> {
-  const { error } = await supabase.from('logged_sets').delete().eq('id', id);
-  if (error) throw error;
+export function deleteSet(id: string): Promise<void> {
+  return api.delete(`/sets/${id}`);
 }
 
 // "Last time" sets for an exercise, handy to prefill the logging screen.
 // Pass the current session id to exclude it.
-export async function getLastSetsForExercise(
+export function getLastSetsForExercise(
   exerciseId: string,
   excludeSessionId?: string
 ): Promise<LoggedSet[]> {
-  let latest = supabase
-    .from('logged_sets')
-    .select('session_id')
-    .eq('exercise_id', exerciseId)
-    .order('completed_at', { ascending: false })
-    .limit(1);
-  if (excludeSessionId) latest = latest.neq('session_id', excludeSessionId);
-
-  const { data: last, error: lastError } = await latest.maybeSingle();
-  if (lastError) throw lastError;
-  if (!last) return [];
-
-  const { data, error } = await supabase
-    .from('logged_sets')
-    .select('*')
-    .eq('session_id', last.session_id)
-    .eq('exercise_id', exerciseId)
-    .order('set_number');
-  if (error) throw error;
-  return data;
+  return api.get(`/exercises/${exerciseId}/last-sets`, { exclude_session_id: excludeSessionId });
 }

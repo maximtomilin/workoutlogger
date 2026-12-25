@@ -236,7 +236,7 @@ describe('syncing', () => {
     expect(await count('workout_sessions')).toBe(1);
   });
 
-  it('removes cancelled and deleted sessions from Supabase', async () => {
+  it('removes cancelled and deleted sessions from the server', async () => {
     const id = await finishedWorkout();
     const active = await store.startSession(plan, 'Push');
     await pushSessions(store, remote);
@@ -285,7 +285,7 @@ describe('swaps', () => {
     await store.completeSession(session.id);
   }
 
-  it('changes the plan the same way on the phone and in Supabase, and back', async () => {
+  it('changes the plan the same way on the phone and on the server, and back', async () => {
     await finishWithSwap(press);
     await pushSessions(store, remote);
     expect(await items()).toEqual([{ exercise_id: press }, { exercise_id: squat }]);

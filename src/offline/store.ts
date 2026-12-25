@@ -45,8 +45,8 @@ function toSession({ dirty: _, ...row }: SessionRow): WorkoutSession {
   return row;
 }
 
-// The workout data on the phone. Sessions are written here first and sent to Supabase later;
-// saved plans and exercises are copies of what Supabase has.
+// The workout data on the phone. Sessions are written here first and sent to the server later;
+// saved plans and exercises are copies of what the server has.
 export class WorkoutStore {
   private queue: Promise<unknown> = Promise.resolve();
   // Goes up when a saved plan or exercise changes, so an older download can't undo the change
@@ -209,7 +209,7 @@ export class WorkoutStore {
     });
   }
 
-  // The methods below mirror a change that Supabase has already accepted
+  // The methods below mirror a change that the server has already accepted
 
   putExercise(exercise: Exercise): Promise<void> {
     this.planRevision++;
@@ -501,7 +501,7 @@ export class WorkoutStore {
     });
   }
 
-  // --- Cached values that Supabase calculates ---
+  // --- Cached values that the server calculates ---
 
   getCached(key: string): Promise<string | null> {
     return this.read(async () => {
@@ -518,7 +518,7 @@ export class WorkoutStore {
 
   // --- Sync ---
 
-  // Counts sessions Supabase doesn't have yet. Unfinished ones are left out of `finished`.
+  // Counts sessions the server doesn't have yet. Unfinished ones are left out of `finished`.
   countPending(): Promise<{ total: number; finished: number; error: string | null }> {
     return this.read(async () => {
       const row = await this.first<{ total: number; finished: number; error: string | null }>(
@@ -531,7 +531,7 @@ export class WorkoutStore {
     });
   }
 
-  // An unfinished temporary workout waits, because Supabase doesn't know its plan
+  // An unfinished temporary workout waits, because the server doesn't know its plan
   getPendingSessions(): Promise<PendingSession[]> {
     return this.read(async () => {
       const sessions = await this.sql.all<SessionRow & { deleted: number }>(

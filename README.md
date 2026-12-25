@@ -1,6 +1,6 @@
 # Workout Logger
 
-A mobile-first workout logging app built with Expo, React Native, TypeScript, and Supabase. Create workout plans, record completed sets, review your training history, and track exercise progress over time.
+A mobile-first workout logging app built with Expo, React Native, and TypeScript, with its own Node.js and Postgres server. Create workout plans, record completed sets, review your training history, and track exercise progress over time.
 
 ## Features
 
@@ -13,14 +13,14 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 - Review completed workouts, including duration and training volume.
 - Export workout history as a text file.
 - Share a personal friend code, send and respond to friend requests, and view accepted friends.
-- On Android, log complete workouts without a connection. They sync to Supabase later.
+- On Android, log complete workouts without a connection. They sync to the server later.
 - Set a weekly workout goal, track your streak, and compare streaks with friends.
 - Follow a short tutorial after creating an account, or replay any part of it from Profile.
 
 ## Requirements
 
 - Node.js (LTS) and npm
-- A Supabase project
+- The [server](server/README.md) and a Postgres database
 - Optional: Expo Go for running the app on a mobile device
 
 ## Setup
@@ -31,20 +31,19 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
    npm install
    ```
 
-2. Create a `.env` file in the project root and add your Supabase project URL and anon key:
+2. Start the server as described in [`server/README.md`](server/README.md), with this line in `server/.env`:
 
    ```sh
-   EXPO_PUBLIC_SUPABASE_URL=your-supabase-project-url
-   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+   ALLOWED_ORIGINS=http://localhost:8081
    ```
 
-   Use the public anon key only. Do not put a Supabase service-role key in the app.
+3. Create a `.env` file in the project root with the address of the API:
 
-3. Ensure your Supabase database has the tables and relationships used by the app: `exercises`, `workouts`, `workout_exercises`, `workout_sessions`, and `logged_sets`.
+   ```sh
+   EXPO_PUBLIC_API_URL=http://localhost:3000/api
+   ```
 
-   Apply all SQL migrations in `supabase/migrations/` in filename order to enable persistent exercise swaps, temporary workouts, per-user data ownership, friend requests, workout rest timers, workout streaks, and workout colors. The first authenticated account to sign in after applying the ownership migration receives the existing workouts, exercises, and history. New records are private to the account that creates them.
-
-   Enable the Email provider in Supabase Authentication. Users can register with email and password from the app. If email confirmation is enabled, configure the Supabase Site URL and allowed redirect URLs for your app so confirmation links return to it.
+   Expo Go on a phone can't reach `localhost`, so use the public address of the server there. The web app that GitHub Actions builds doesn't need this: it uses `/api` on its own address.
 
 4. Start the Expo development server:
 
@@ -59,16 +58,16 @@ A mobile-first workout logging app built with Expo, React Native, TypeScript, an
 iOS users install the web app (PWA), which needs a connection. The Android app is built from the same screens, but keeps workouts in a database on the phone:
 
 - Files ending in `.android.ts` replace the file of the same name in the Android build. The web build never includes them.
-- `src/offline/` holds the phone database and the sync. Each workout is sent as a whole to the `sync_workout_session` database function, which is safe to call twice.
+- `src/offline/` holds the phone database and the sync. Each workout is sent to the server as a whole, which is safe to do twice.
 - Creating or editing saved workouts and exercises, friends and settings still need a connection on Android.
 
-To build an APK you can install directly, create the two `EXPO_PUBLIC_` variables from your `.env` in the `preview` environment of your Expo project (never the database password), then run:
+Every push to `main` builds an APK you can install directly and publishes it as a release. It uses the API address in `.github/workflows/android-apk.yml`.
+
+To build one with Expo instead, create `EXPO_PUBLIC_API_URL` in the `preview` environment of your Expo project, then run:
 
 ```sh
 npx eas-cli build --platform android --profile preview
 ```
-
-Apply all migrations before using the Android app. Without `sync_workout_session`, workouts stay on the phone.
 
 ## Available commands
 
@@ -76,7 +75,7 @@ Apply all migrations before using the Android app. Without `sync_workout_session
 | --- | --- |
 | `npm start` | Start the Expo development server |
 | `npm run web` | Start the web app |
-| `npm test` | Run the offline and sync tests (Node.js 22.13 or newer; no database needed) |
+| `npm test` | Run the app's tests (Node.js 22.13 or newer; no database needed) |
 | `npm run typecheck` | Check the TypeScript types |
 | `npm run tunnel` | Start Expo with a tunnel connection |
 | `npm run cypress:open` | Open the Cypress test runner |
@@ -95,8 +94,6 @@ src/
   offline/      Phone database and sync for the Android app
   services/     Data access and workout exports
   types/        Application data types
+server/         API, database migrations and setup guide
+supabase/       The first database migrations, which the server also uses
 ```
-
-## Own backend
-
-[`server/`](server/README.md) holds a Node.js API that can replace Supabase. The app doesn't use it yet.

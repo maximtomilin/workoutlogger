@@ -10,15 +10,18 @@ import { sessionRoutes } from './routes/sessions.ts';
 import { syncRoutes } from './routes/sync.ts';
 import { workoutRoutes } from './routes/workouts.ts';
 import { userRoutes } from './routes/userRoutes.ts';
+import { webRoutes } from './web.ts';
 
 export type AppOptions = {
   db: Db;
   jwtSecret: string;
-  allowedOrigins: string[];
+  allowedOrigins: string[]; // other web addresses that may call the API
+  webFolder?: string;
   logger?: boolean;
 };
 
-export async function buildApp({ db, jwtSecret, allowedOrigins, logger = false }: AppOptions): Promise<FastifyInstance> {
+// The API under /api, and the web app everywhere else
+export async function buildApp({ db, jwtSecret, allowedOrigins, webFolder, logger = false }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
     // The tunnel runs on this device and passes on the visitor's real address
@@ -27,22 +30,30 @@ export async function buildApp({ db, jwtSecret, allowedOrigins, logger = false }
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
 
-  handleErrors(app);
-  await app.register(cors, { origin: allowedOrigins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(
+    async (api) => {
+      handleErrors(api);
+      // Answers hold personal data and change all the time
+      api.addHook('onRequest', async (_request, reply) => void reply.header('cache-control', 'no-store'));
+      await api.register(cors, { origin: allowedOrigins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
+      await api.register(rateLimit, { max: 300, timeWindow: '1 minute' });
 
-  const tokens = new Tokens(jwtSecret);
-  app.get('/health', async () => {
-    await db.query('select 1');
-    return { status: 'ok' };
-  });
-  authRoutes(app, db, tokens);
+      const tokens = new Tokens(jwtSecret);
+      api.get('/health', async () => {
+        await db.query('select 1');
+        return { status: 'ok' };
+      });
+      authRoutes(api, db, tokens);
 
-  const routes = userRoutes(app, db, tokens);
-  exerciseRoutes(routes);
-  workoutRoutes(routes);
-  sessionRoutes(routes);
-  friendRoutes(routes);
-  syncRoutes(routes);
+      const routes = userRoutes(api, db, tokens);
+      exerciseRoutes(routes);
+      workoutRoutes(routes);
+      sessionRoutes(routes);
+      friendRoutes(routes);
+      syncRoutes(routes);
+    },
+    { prefix: '/api' }
+  );
+  await webRoutes(app, webFolder);
   return app;
 }

@@ -3,9 +3,9 @@ import { randomUUID } from 'expo-crypto';
 import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
 import { deleteDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { AppState } from 'react-native';
-import { supabase } from '../lib/supabase';
+import { auth } from '../lib/api';
 import type { User } from '../types';
-import { supabaseRemote } from './remote';
+import { serverRemote } from './remote';
 import type { Sql } from './sql';
 import { WorkoutStore } from './store';
 import { pullSnapshot, pushSessions } from './sync';
@@ -182,13 +182,13 @@ async function syncOnce(target: Account): Promise<void> {
   if (!(await isOnline())) throw new OfflineError('No internet connection.');
 
   // Never send one person's workouts with someone else's sign-in
-  const { data } = await supabase.auth.getSession();
-  if (data.session?.user.id !== target.userId) throw new OfflineError('Not signed in.');
+  const signedIn = await auth.getSessionUser().catch(() => null);
+  if (signedIn?.id !== target.userId) throw new OfflineError('Not signed in.');
 
-  await pushSessions(store, supabaseRemote);
+  await pushSessions(store, serverRemote);
   if (account === target) await updateStatus(store);
   if (target.pullWanted) {
-    await pullSnapshot(store, supabaseRemote);
+    await pullSnapshot(store, serverRemote);
     target.pullWanted = false;
     useSyncStatus.setState((s) => ({ dataVersion: s.dataVersion + 1 }));
   }
@@ -199,12 +199,12 @@ export async function isOnline(): Promise<boolean> {
   return state.isInternetReachable === true;
 }
 
-// For changes that are saved in Supabase first
+// For changes that are saved on the server first
 export async function requireOnline(action: string): Promise<void> {
   if (!(await isOnline())) throw new Error(`You need an internet connection to ${action}.`);
 }
 
-// Values that Supabase calculates, such as the streak: the last known one is shown offline
+// Values that the server calculates, such as the streak: the last known one is shown offline
 export async function withCache<T>(key: string, load: () => Promise<T>): Promise<T> {
   const store = await requireAccount().store;
   if (await isOnline()) {

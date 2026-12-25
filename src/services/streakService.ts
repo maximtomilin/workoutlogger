@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { withCache } from '../offline/account';
 
 export type StreakGoalMode = 'scheduled_days' | 'weekly_target';
@@ -20,25 +20,19 @@ export function getMyStreak(): Promise<StreakSummary> {
   return withCache('streak', loadMyStreak);
 }
 
-async function loadMyStreak(): Promise<StreakSummary> {
-  const { data, error } = await supabase.rpc('get_my_streak', {
-    p_timezone: localTimezone(),
-  });
-  if (error) throw new Error(error.message);
-  if (!data || data.length === 0) throw new Error('Your streak could not be loaded.');
-  return data[0];
+function loadMyStreak(): Promise<StreakSummary> {
+  return api.get('/streak', { timezone: localTimezone() });
 }
 
-export async function saveStreakSettings(settings: {
+export function saveStreakSettings(settings: {
   goalMode: StreakGoalMode;
   daysOfWeek: number[];
   weeklyGoal: number;
 }): Promise<void> {
-  const { error } = await supabase.rpc('save_streak_settings', {
-    p_goal_mode: settings.goalMode,
-    p_days_of_week: settings.daysOfWeek,
-    p_weekly_goal: settings.weeklyGoal,
-    p_timezone: localTimezone(),
+  return api.put('/streak', {
+    goal_mode: settings.goalMode,
+    days_of_week: settings.daysOfWeek,
+    weekly_goal: settings.weeklyGoal,
+    timezone: localTimezone(),
   });
-  if (error) throw new Error(error.message);
 }

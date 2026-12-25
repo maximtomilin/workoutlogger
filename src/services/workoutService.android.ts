@@ -1,8 +1,8 @@
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { getStore, requireOnline } from '../offline/account.android';
 import type { NewWorkout, Workout } from './../types';
 
-// Android version: reads from the phone. Saved plans change in Supabase first; a temporary
+// Android version: reads from the phone. Saved plans change on the server first; a temporary
 // workout only ever lives on the phone, so it can be started offline.
 
 export type WorkoutWithLastCompleted = Workout & {
@@ -47,21 +47,14 @@ export async function createWorkout(workout: NewWorkout): Promise<Workout> {
   if (workout.is_temporary) return (await getStore()).createTemporaryWorkout(workout);
 
   await requireOnline('save a new workout. A temporary workout works offline');
-  const { data, error } = await supabase.from('workouts').insert(workout).select().single();
-  if (error) throw error;
+  const data = await api.post<Workout>('/workouts', workout);
   await (await getStore()).putWorkout(data);
   return data;
 }
 
 export async function updateWorkout(id: string, changes: Partial<NewWorkout>): Promise<Workout> {
   await requireOnline('edit a workout');
-  const { data, error } = await supabase
-    .from('workouts')
-    .update(changes)
-    .eq('id', id)
-    .select()
-    .single();
-  if (error) throw error;
+  const data = await api.patch<Workout>(`/workouts/${id}`, changes);
   await (await getStore()).putWorkout(data);
   return data;
 }
@@ -70,8 +63,7 @@ export async function deleteWorkout(id: string): Promise<void> {
   const store = await getStore();
   if (!(await store.isLocalWorkout(id))) {
     await requireOnline('delete a workout');
-    const { error } = await supabase.from('workouts').delete().eq('id', id);
-    if (error) throw error;
+    await api.delete(`/workouts/${id}`);
   }
   await store.removeWorkout(id);
 }

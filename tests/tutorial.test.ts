@@ -7,7 +7,7 @@ type ServerUser = {
   user_metadata: Record<string, unknown>;
 };
 
-// One phone (`storage`) and one Supabase (`server`), so tests can restart the app or switch account
+// One phone (`storage`) and one server (`server`), so tests can restart the app or switch account
 const phone = vi.hoisted(() => ({ storage: new Map<string, string>() }));
 const server = vi.hoisted(() => ({
   users: new Map<string, unknown>(),
@@ -15,10 +15,10 @@ const server = vi.hoisted(() => ({
   online: true,
 }));
 const auth = vi.hoisted(() => ({
-  getSession: vi.fn(),
+  getSessionUser: vi.fn(),
   getUser: vi.fn(),
-  updateUser: vi.fn(),
-  onAuthStateChange: vi.fn(),
+  updateMetadata: vi.fn(),
+  onChange: vi.fn(),
 }));
 const services = vi.hoisted(() => ({ login: vi.fn(), logout: vi.fn(), registerAccount: vi.fn() }));
 const account = vi.hoisted(() => ({
@@ -33,9 +33,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     setItem: async (key: string, value: string) => void phone.storage.set(key, value),
   },
 }));
-vi.mock('../src/lib/supabase', () => ({
-  supabase: { auth, rpc: async () => ({ error: null }) },
-}));
+vi.mock('../src/lib/api', () => ({ auth }));
 vi.mock('../src/offline/account', () => account);
 vi.mock('../src/services/authService', () => services);
 
@@ -50,7 +48,7 @@ import {
 
 const NEW = new Date(Date.parse(TUTORIAL_RELEASED_AT) + 86_400_000).toISOString();
 const OLD = new Date(Date.parse(TUTORIAL_RELEASED_AT) - 86_400_000).toISOString();
-const offline = { message: 'Network request failed' };
+const offline = new Error('The server could not be reached.');
 
 const serverUser = (id: string) => server.users.get(id) as ServerUser;
 const saved = (id: string) => serverUser(id).user_metadata.tutorial;
@@ -60,7 +58,7 @@ function addUser(id: string, created_at: string, user_metadata: Record<string, u
   server.users.set(id, { id, email: `${id}@example.com`, created_at, user_metadata });
 }
 
-let authEvent: (event: string, session: { user: ServerUser } | null) => void;
+let renewSignIn: (user: ServerUser | null) => void;
 
 function resetApp() {
   closeTutorial();
@@ -92,25 +90,22 @@ beforeEach(() => {
   server.signedInAs = null;
   server.online = true;
 
-  auth.getSession.mockImplementation(async () =>
-    server.online
-      ? { data: { session: server.signedInAs ? { user: serverUser(server.signedInAs) } : null }, error: null }
-      : { data: { session: null }, error: new Error(offline.message) }
-  );
-  auth.getUser.mockImplementation(async () =>
-    server.online
-      ? { data: { user: serverUser(server.signedInAs!) }, error: null }
-      : { data: { user: null }, error: offline }
-  );
-  auth.updateUser.mockReset().mockImplementation(async ({ data }: { data: object }) => {
-    if (!server.online) return { data: { user: null }, error: offline };
+  auth.getSessionUser.mockImplementation(async () => {
+    if (!server.online) throw offline;
+    return server.signedInAs ? serverUser(server.signedInAs) : null;
+  });
+  auth.getUser.mockImplementation(async () => {
+    if (!server.online) throw offline;
+    return serverUser(server.signedInAs!);
+  });
+  auth.updateMetadata.mockReset().mockImplementation(async (data: object) => {
+    if (!server.online) throw offline;
     const user = serverUser(server.signedInAs!);
     server.users.set(user.id, { ...user, user_metadata: { ...user.user_metadata, ...data } });
-    return { data: {}, error: null };
   });
-  auth.onAuthStateChange.mockImplementation((listener: typeof authEvent) => {
-    authEvent = listener;
-    return { data: { subscription: { unsubscribe() {} } } };
+  auth.onChange.mockImplementation((listener: typeof renewSignIn) => {
+    renewSignIn = listener;
+    return () => {};
   });
   services.login.mockImplementation(async (email: string) => ({ id: email.split('@')[0], email }));
   services.logout.mockImplementation(async () => {
@@ -130,10 +125,7 @@ describe('who sees the welcome screen', () => {
   it('shows it to a new account, before the app is shown', async () => {
     addUser('ann', NEW);
     server.signedInAs = 'ann';
-    services.registerAccount.mockResolvedValue({
-      user: { id: 'ann', email: 'ann@example.com' },
-      requiresEmailConfirmation: false,
-    });
+    services.registerAccount.mockResolvedValue({ id: 'ann', email: 'ann@example.com' });
     const shown: boolean[] = [];
     const stop = useAuthStore.subscribe((s) => s.isAuthenticated && shown.push(tutorial().showWelcome));
     await useAuthStore.getState().register('ann@example.com', 'password');
@@ -141,27 +133,10 @@ describe('who sees the welcome screen', () => {
     expect(shown[0]).toBe(true);
   });
 
-  it('shows it after the link in the confirmation email', async () => {
-    addUser('ann', NEW);
-    server.signedInAs = 'ann'; // the link signs in while the app opens
-    await restart();
-    expect(tutorial().showWelcome).toBe(true);
-  });
-
-  it('waits until the user signs in when the email is not confirmed yet', async () => {
-    addUser('ann', NEW);
-    services.registerAccount.mockResolvedValue({
-      user: { id: 'ann', email: 'ann@example.com' },
-      requiresEmailConfirmation: true,
-    });
-    await useAuthStore.getState().register('ann@example.com', 'password');
-    expect(tutorial()).toMatchObject({ userId: null, showWelcome: false });
-  });
-
   it('shows it when the sign-in is renewed while the app opens', async () => {
     addUser('ann', NEW);
     useAuthStore.getState().initializeSession();
-    authEvent('TOKEN_REFRESHED', { user: serverUser('ann') });
+    renewSignIn(serverUser('ann'));
     await vi.waitFor(() => expect(useAuthStore.getState().isAuthenticated).toBe(true));
     expect(tutorial().showWelcome).toBe(true);
   });
@@ -170,7 +145,7 @@ describe('who sees the welcome screen', () => {
     addUser('ann', OLD);
     await signIn('ann');
     expect(tutorial()).toMatchObject({ userId: 'ann', showWelcome: false });
-    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(auth.updateMetadata).not.toHaveBeenCalled();
   });
 
   it('shows it again if the app was closed without choosing', async () => {
@@ -210,7 +185,7 @@ describe('a second device', () => {
     // Finished on the other device after this one signed in
     serverUser('ann').user_metadata.tutorial = { offered: true, finished: ['friends'] };
     markPartFinished('log');
-    await vi.waitFor(() => expect(auth.updateUser).toHaveBeenCalled());
+    await vi.waitFor(() => expect(auth.updateMetadata).toHaveBeenCalled());
     expect(serverUser('ann').user_metadata).toEqual({
       theme: 'x',
       tutorial: { offered: true, finished: ['log', 'friends'] },

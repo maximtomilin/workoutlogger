@@ -226,10 +226,14 @@ describe('privacy', () => {
   });
 
   it('needs a sign-in for everything but health and signing in', async () => {
-    const open = app
-      .printRoutes({ commonPrefix: false })
-      .match(/\/[^\s]*/g)!
-      .filter((url) => !url.startsWith('/auth') && url !== '/health' && url !== '/');
+    // The routes are printed as a tree, so put the parts of each address together again
+    const parents: string[] = [];
+    const urls = [...app.printRoutes({ commonPrefix: false }).matchAll(/^(.*?)(\/\S*)/gm)].map(([, indent, part]) => {
+      const depth = indent.length / 4 - 1;
+      parents[depth] = (depth > 0 ? parents[depth - 1] : '') + part;
+      return parents[depth].slice('/api'.length);
+    });
+    const open = urls.filter((url) => !url.startsWith('/auth') && url !== '/health');
     expect(open.length).toBeGreaterThan(20);
     for (const url of new Set(open)) {
       const path = url.replace(/:\w+/g, randomUUID());

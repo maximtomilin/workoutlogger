@@ -122,7 +122,7 @@ it('lets only the web app read answers in a browser', async () => {
   const preflight = (origin: string) =>
     app.inject({
       method: 'OPTIONS',
-      url: '/exercises',
+      url: '/api/exercises',
       headers: { origin, 'access-control-request-method': 'POST' },
     });
   expect((await preflight(WEB_APP)).headers['access-control-allow-origin']).toBe(WEB_APP);

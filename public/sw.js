@@ -1,4 +1,4 @@
-const CACHE = 'workout-logger-v2';
+const CACHE = 'workout-logger-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -17,8 +17,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Only handle same-origin GETs; leave Supabase and other API calls alone
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Only keep the app itself for later, never the personal data from the API
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(request)

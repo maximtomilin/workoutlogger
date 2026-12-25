@@ -16,7 +16,6 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmationRequired, setConfirmationRequired] = useState(false);
 
   async function submit() {
     setError(null);
@@ -27,7 +26,7 @@ export default function RegisterScreen() {
 
     setSubmitting(true);
     try {
-      setConfirmationRequired(await register(email, password));
+      await register(email, password);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not create your account.');
     } finally {
@@ -43,105 +42,85 @@ export default function RegisterScreen() {
       >
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <View style={styles.titles}>
-            <Text style={styles.title}>
-              {confirmationRequired ? 'Check your email' : 'Create your account'}
-            </Text>
+            <Text style={styles.title}>Create your account</Text>
             <Text style={styles.note}>
-              {confirmationRequired
-                ? `We sent a confirmation link to ${email.trim()}. Confirm your email, then sign in.`
-                : 'Create an account to keep your workouts and exercises private to you.'}
+              Create an account to keep your workouts and exercises private to you.
             </Text>
           </View>
 
-          {!confirmationRequired && (
-            <>
-              <View style={styles.field}>
-                <Text style={styles.label}>Email</Text>
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="you@example.com"
-                  placeholderTextColor={theme.secondaryText}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                  style={styles.input}
-                  testID="register-email"
-                />
-              </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Email</Text>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor={theme.secondaryText}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              textContentType="emailAddress"
+              autoCorrect={false}
+              returnKeyType="next"
+              style={styles.input}
+              testID="register-email"
+            />
+          </View>
 
-              <View style={styles.field}>
-                <Text style={styles.label}>Password</Text>
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Create a password"
-                  placeholderTextColor={theme.secondaryText}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  returnKeyType="next"
-                  style={styles.input}
-                  testID="register-password"
-                />
-              </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              placeholder="At least 8 characters"
+              placeholderTextColor={theme.secondaryText}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              returnKeyType="next"
+              style={styles.input}
+              testID="register-password"
+            />
+          </View>
 
-              <View style={styles.field}>
-                <Text style={styles.label}>Confirm password</Text>
-                <TextInput
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  placeholder="Enter your password again"
-                  placeholderTextColor={theme.secondaryText}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  returnKeyType="done"
-                  onSubmitEditing={submit}
-                  style={styles.input}
-                  testID="register-confirm-password"
-                />
-              </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Confirm password</Text>
+            <TextInput
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Enter your password again"
+              placeholderTextColor={theme.secondaryText}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              returnKeyType="done"
+              onSubmitEditing={submit}
+              style={styles.input}
+              testID="register-confirm-password"
+            />
+          </View>
 
-              {error && (
-                <Text style={styles.error} accessibilityRole="alert">
-                  {error}
-                </Text>
-              )}
-
-              <StyledButton
-                size="large"
-                label="Create account"
-                onPress={submit}
-                isLoading={submitting}
-                testID="register-submit"
-              />
-
-              <Text style={styles.switchPrompt}>
-                Already have an account?{' '}
-                <Link href="/login" style={styles.switchLink}>
-                  Sign in
-                </Link>
-              </Text>
-            </>
-          )}
-
-          {confirmationRequired && (
-            <Link href="/login" style={styles.switchLink}>
-              Back to sign in
-            </Link>
-          )}
-
-          {error && confirmationRequired && (
+          {error && (
             <Text style={styles.error} accessibilityRole="alert">
               {error}
             </Text>
           )}
+
+          <StyledButton
+            size="large"
+            label="Create account"
+            onPress={submit}
+            isLoading={submitting}
+            testID="register-submit"
+          />
+
+          <Text style={styles.switchPrompt}>
+            Already have an account?{' '}
+            <Link href="/login" style={styles.switchLink}>
+              Sign in
+            </Link>
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -9,7 +9,7 @@ export interface Sql {
 }
 
 // Timestamps are ISO strings in UTC, so they sort as text.
-// workout_sessions.dirty goes up with every local change and is 0 once Supabase has everything.
+// workout_sessions.dirty goes up with every local change and is 0 once the server has everything.
 // workouts.local_only marks temporary workouts that exist on this phone only.
 const MIGRATIONS = [
   `

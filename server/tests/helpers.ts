@@ -60,7 +60,7 @@ export async function send(
 ): Promise<Answer> {
   const response = await app.inject({
     method,
-    url,
+    url: `/api${url}`,
     ...(body ? { payload: body } : {}),
     headers: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),

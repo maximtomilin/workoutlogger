@@ -42,5 +42,5 @@ export interface Remote {
   fetchSnapshot(): Promise<Snapshot>;
 }
 
-// Supabase could not be reached, as opposed to it refusing the data
+// The server could not be reached, as opposed to it refusing the data
 export class OfflineError extends Error {}

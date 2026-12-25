@@ -23,9 +23,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
-      # Both values are public: they are part of the web app too. Row level security protects the data.
-      EXPO_PUBLIC_SUPABASE_URL: https://lhklbaizrtwlfmpnrmqd.supabase.co
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_iCAMhqm0lt5bH7_cM4cxmQ_ciUgHZY6
+      EXPO_PUBLIC_API_URL: https://workout.maximtomilin-api.link/api
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

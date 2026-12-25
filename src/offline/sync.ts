@@ -1,7 +1,7 @@
 import type { WorkoutStore } from './store';
 import { OfflineError, type Remote } from './types';
 
-// Sends every waiting session. One that Supabase refuses is kept and doesn't hold up the others.
+// Sends every waiting session. One that the server refuses is kept and doesn't hold up the others.
 export async function pushSessions(store: WorkoutStore, remote: Remote): Promise<void> {
   for (const session of await store.getPendingSessions()) {
     try {

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { supabase } from '../lib/supabase';
+import { type AccountUser, auth } from '../lib/api';
 import type { TutorialPartId } from '../tutorial/parts';
 
 // Accounts made before the tutorial existed are never shown the welcome screen
@@ -13,11 +13,10 @@ type Progress = {
   finished: string[]; // part ids. Only grows, so copies from two devices can be combined.
 };
 
-// The copy on this device. `isNew` is remembered for when Supabase can't be reached.
+// The copy on this device. `isNew` is remembered for when the server can't be reached.
 type LocalCopy = Progress & { isNew: boolean };
 
-// The parts of a Supabase user this needs
-type Account = { id: string; created_at: string; user_metadata: Record<string, unknown> };
+type Account = Pick<AccountUser, 'id' | 'created_at' | 'user_metadata'>;
 
 type TutorialState = Progress & {
   userId: string | null;
@@ -91,7 +90,7 @@ function stopRetrying(): void {
 }
 
 // Call before showing the app to a user, so the welcome screen can come first. Without an
-// `account` (Supabase can't be reached) only the copy on this device decides.
+// `account` (the server can't be reached) only the copy on this device decides.
 export async function openTutorial(userId: string, account: Account | null): Promise<void> {
   if (opening !== userId) closeTutorial();
   opening = userId;
@@ -157,7 +156,7 @@ async function save(): Promise<void> {
   saving = true;
   saveAgain = false;
   try {
-    await saveToSupabase(userId);
+    await saveToServer(userId);
     if (opening === userId) failures = 0;
   } catch (e) {
     if (opening === userId) {
@@ -173,18 +172,16 @@ async function save(): Promise<void> {
   }
 }
 
-async function saveToSupabase(userId: string): Promise<void> {
+async function saveToServer(userId: string): Promise<void> {
   // Get the latest first, so parts finished on another device are kept
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw error;
+  const user = await auth.getUser();
   // Never save one person's progress in someone else's account
-  if (data.user.id !== userId || opening !== userId) return;
+  if (user.id !== userId || opening !== userId) return;
 
-  const remote = parseProgress(data.user.user_metadata?.tutorial);
+  const remote = parseProgress(user.user_metadata?.tutorial);
   const { offered, finished } = combine(useTutorialStore.getState(), remote);
   useTutorialStore.setState({ offered, finished });
   await writeLocal();
   if (opening !== userId || isSame({ offered, finished }, remote)) return;
-  const result = await supabase.auth.updateUser({ data: { tutorial: { offered, finished } } });
-  if (result.error) throw result.error;
+  await auth.updateMetadata({ tutorial: { offered, finished } });
 }

@@ -1,10 +1,11 @@
-# Workout Logger API
+# Workout Logger server
 
-Replaces Supabase with a Node.js server and your own Postgres database. The app doesn't use it yet.
+Runs the web app and its API on your own machine, with your own Postgres database. The web app is at `/` and the API at `/api`, on the same address.
 
 - The tables, privacy rules and functions still come from `supabase/migrations/`, so there is one copy of them. `server/migrations/` adds the accounts that Supabase used to manage. The server runs new migrations when it starts.
 - Every request runs as the signed-in user with row level security on, so Postgres itself keeps people's data apart.
 - Node.js runs the TypeScript files directly. There is no build step.
+- GitHub Actions builds the web app and puts the result on the `web-build` branch. `update.sh` downloads it into `server/web/`.
 
 ## Commands
 
@@ -13,6 +14,7 @@ Run these in `server/`, with Node.js 22.18 or newer.
 | Command | Description |
 | --- | --- |
 | `npm start` | Start the server |
+| `sh update.sh` | Get the newest server and web app, and restart the server if it runs in the background |
 | `npm test` | Run the tests (no database needed) |
 | `npm run typecheck` | Check the TypeScript types |
 | `npm run import-supabase` | Copy all accounts and data from Supabase into an empty database |
@@ -43,25 +45,30 @@ Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux a
 
    Wait a few seconds and run `pg_isready`. Continue only when it says `accepting connections`. If it doesn't, look in `$PREFIX/var/log/sv/postgres/current`.
 
-   Then create the user and its database. Choose a long password when asked and keep it for step 4.
+   Then create the user and its database. Choose a long password with only letters and digits when asked, and keep it for step 4.
 
    ```sh
    createuser --createrole --pwprompt workoutlogger
    createdb --owner=workoutlogger workoutlogger
    ```
 
-4. Get the code and fill in `.env`. Set `ALLOWED_ORIGINS` to the web app's address on Vercel, without a slash at the end.
+4. Get the code and the web app, and fill in `.env`:
 
    ```sh
    git clone --branch own-backend https://github.com/maximtomilin/workoutlogger.git ~/workoutlogger
    cd ~/workoutlogger/server
-   npm ci --omit=dev
+   sh update.sh
    cp .env.example .env
    chmod 600 .env
    nano .env
    ```
 
-5. Start it with `npm start`. In a second Termux session, `curl http://127.0.0.1:3000/health` should answer `{"status":"ok"}`. Stop it with Ctrl+C.
+   Only two lines need a value:
+
+   - `DATABASE_URL`: replace `your-database-password` with the password from step 3. If it has symbols, they must be URL-encoded. To see the encoded version, run `node -p 'encodeURIComponent("the password")'`.
+   - `JWT_SECRET`: the output of the command shown above that line in the file..
+
+5. Start it with `npm start`. In a second Termux session, `curl http://127.0.0.1:3000/api/health` should answer `{"status":"ok"}`. Open `http://127.0.0.1:3000` in the phone's browser to see the web app. Stop the server with Ctrl+C.
 
 6. Keep it running in the background:
 
@@ -98,9 +105,18 @@ Tested on Linux, not yet on a phone. Run these steps in Termux. Use the Termux a
    ```
 
 3. In the tunnel, choose **Add route > Published application**. Enter `workout` as the subdomain, pick your domain, and use `http://localhost:3000` as the service URL.
-4. Open `https://workout.<your domain>/health` in a browser.
+4. Open `https://workout.<your domain>` in a browser on another device. That is the web app, and `/api/health` behind it is the API.
 
 Leave `HOST` at `127.0.0.1`. The tunnel connects from the phone itself, so no router port has to be open.
+
+## Update it
+
+```sh
+cd ~/workoutlogger/server
+sh update.sh
+```
+
+Database changes are applied when the server starts again.
 
 ## Copy the data from Supabase
 

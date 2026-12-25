@@ -18,7 +18,7 @@ if (applied.length > 0) console.log(`Updated the database: ${applied.join(', ')}
 const app = await buildApp({
   db,
   jwtSecret,
-  allowedOrigins: required('ALLOWED_ORIGINS').split(',').map((origin) => origin.trim()),
+  allowedOrigins: (process.env.ALLOWED_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   logger: true,
 });
 await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 3000) });

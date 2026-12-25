@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { withCache } from '../offline/account';
 
 const MAX_DISPLAY_NAME_LENGTH = 32;
@@ -8,12 +8,7 @@ export function getMyDisplayName(): Promise<string | null> {
 }
 
 async function loadMyDisplayName(): Promise<string | null> {
-  const { data, error } = await supabase.rpc('get_my_display_name');
-  if (error) throw new Error(error.message);
-  if (data !== null && typeof data !== 'string') {
-    throw new Error('Your screen name could not be loaded.');
-  }
-  return data;
+  return (await api.get<{ display_name: string | null }>('/profile')).display_name;
 }
 
 export async function saveMyDisplayName(displayName: string): Promise<void> {
@@ -23,8 +18,5 @@ export async function saveMyDisplayName(displayName: string): Promise<void> {
     throw new Error(`Screen names must be ${MAX_DISPLAY_NAME_LENGTH} characters or fewer.`);
   }
 
-  const { error } = await supabase.rpc('save_my_display_name', {
-    p_display_name: normalizedName,
-  });
-  if (error) throw new Error(error.message);
+  await api.put('/profile/display-name', { display_name: normalizedName });
 }

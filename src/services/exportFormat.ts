@@ -15,7 +15,7 @@ export type WorkoutExport = {
   durationMin: number;
   exercises: ExportedExercise[];
   totalVolume: number;
-  notSynced?: boolean; // Android only: still waiting to be sent to Supabase
+  notSynced?: boolean; // Android only: still waiting to be sent to the server
 };
 
 type RawSet = {
