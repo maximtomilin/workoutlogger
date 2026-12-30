@@ -79,7 +79,11 @@ function DragHandle(props: HandleProps) {
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => latest.current.onStart(),
       onPanResponderMove: (_event, { dy, moveY }) => latest.current.onDrag(dy, moveY),
-      onPanResponderRelease: () => latest.current.onEnd(true),
+      onPanResponderRelease: ({ nativeEvent: { pageY } }, { y0 }) => {
+        // A quick finger is lifted past the last movement that was reported
+        latest.current.onDrag(pageY - y0, pageY);
+        latest.current.onEnd(true);
+      },
       onPanResponderTerminate: () => latest.current.onEnd(false),
     })
   );
