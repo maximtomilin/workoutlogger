@@ -11,6 +11,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import KeepTouch from '@/components/KeepTouch';
 import LineIcon from '@/components/LineIcon';
 import { dropIndex, room, rowShift, type RowLayout } from '@/components/reorder';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -78,7 +79,11 @@ function DragHandle(props: HandleProps) {
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => latest.current.onStart(),
       onPanResponderMove: (_event, { dy, moveY }) => latest.current.onDrag(dy, moveY),
-      onPanResponderRelease: () => latest.current.onEnd(true),
+      onPanResponderRelease: ({ nativeEvent: { pageY } }, { y0 }) => {
+        // A quick finger is lifted past the last movement that was reported
+        latest.current.onDrag(pageY - y0, pageY);
+        latest.current.onEnd(true);
+      },
       onPanResponderTerminate: () => latest.current.onEnd(false),
     })
   );
@@ -275,24 +280,28 @@ export default function ReorderableList<T>({
       {items.map((item, index) => {
         const key = keyOf(item);
         const dragged = key === draggedKey;
-        const translateY = draggedKey === null ? 0 : dragged ? draggedY : shiftOf(key);
+        // Animated moves the native view behind React's back. An empty list differs from what React
+        // rendered during the drag, so React sends it and the row really returns to its place.
+        const transform = draggedKey === null ? [] : [{ translateY: dragged ? draggedY : shiftOf(key) }];
         const handle = (
-          <DragHandle
-            label={`Move ${nameOf(item)}`}
-            disabled={disabled || (draggedKey !== null && !dragged)}
-            onStart={() => start(index)}
-            onDrag={(distance, pageY) => {
-              if (!drag.current) return;
-              drag.current.distance = distance;
-              drag.current.pageY = pageY;
-              update();
-            }}
-            onEnd={end}
-            onStep={(step) => {
-              const to = index + step;
-              if (!drag.current && to >= 0 && to < items.length) onMove(index, to);
-            }}
-          />
+          <KeepTouch>
+            <DragHandle
+              label={`Move ${nameOf(item)}`}
+              disabled={disabled || (draggedKey !== null && !dragged)}
+              onStart={() => start(index)}
+              onDrag={(distance, pageY) => {
+                if (!drag.current) return;
+                drag.current.distance = distance;
+                drag.current.pageY = pageY;
+                update();
+              }}
+              onEnd={end}
+              onStep={(step) => {
+                const to = index + step;
+                if (!drag.current && to >= 0 && to < items.length) onMove(index, to);
+              }}
+            />
+          </KeepTouch>
         );
         return (
           <Animated.View
@@ -302,7 +311,7 @@ export default function ReorderableList<T>({
               layouts.current.set(key, { y, height });
             }}
             style={[
-              { transform: [{ translateY }] },
+              { transform },
               dragged && { zIndex: 1, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)' },
               dragged && draggedStyle,
             ]}
