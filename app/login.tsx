@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import { StyledButton } from '@/components/StyledButton';
 import { useAuthStore } from '@/state/useAuthStore';
 import { sharedStyles } from '@/theme/sharedStyles';
@@ -31,73 +32,68 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-          <View style={styles.titles}>
-            <Text style={styles.title}>Workout Logger</Text>
-            <Text style={styles.note}>Sign in with your email and password.</Text>
-          </View>
+      <KeyboardScrollView contentContainerStyle={styles.form}>
+        <View style={styles.titles}>
+          <Text style={styles.title}>Workout Logger</Text>
+          <Text style={styles.note}>Sign in with your email and password.</Text>
+        </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Email</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              placeholderTextColor={theme.secondaryText}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              textContentType="emailAddress"
-              autoCorrect={false}
-              returnKeyType="next"
-              style={styles.input}
-              testID="login-email"
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Your password"
-              placeholderTextColor={theme.secondaryText}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="password"
-              textContentType="password"
-              returnKeyType="done"
-              onSubmitEditing={submit}
-              style={styles.input}
-              testID="login-password"
-            />
-          </View>
-
-          {(error || authError) && (
-            <Text style={styles.error} accessibilityRole="alert">
-              {error || authError}
-            </Text>
-          )}
-
-          <StyledButton
-            size="large"
-            label="Sign in"
-            onPress={submit}
-            isLoading={submitting}
-            testID="login-submit"
+        <View style={styles.field}>
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            placeholderTextColor={theme.secondaryText}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            autoCorrect={false}
+            returnKeyType="next"
+            style={styles.input}
+            testID="login-email"
           />
-          <Text style={styles.switchPrompt}>
-            Don't have an account?{' '}
-            <Link href="/register" style={styles.switchLink}>
-              Create one
-            </Link>
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Password</Text>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Your password"
+            placeholderTextColor={theme.secondaryText}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="password"
+            textContentType="password"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            style={styles.input}
+            testID="login-password"
+          />
+        </View>
+
+        {(error || authError) && (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error || authError}
           </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        )}
+
+        <StyledButton
+          size="large"
+          label="Sign in"
+          onPress={submit}
+          isLoading={submitting}
+          testID="login-submit"
+        />
+        <Text style={styles.switchPrompt}>
+          Don't have an account?{' '}
+          <Link href="/register" style={styles.switchLink}>
+            Create one
+          </Link>
+        </Text>
+      </KeyboardScrollView>
     </SafeAreaView>
   );
 }
@@ -107,7 +103,6 @@ const makeStyles = (theme: AppTheme) => {
   return {
     ...shared,
     safeArea: { flex: 1, backgroundColor: theme.background },
-    keyboard: { flex: 1 },
     form: {
       flexGrow: 1,
       justifyContent: 'center' as const,

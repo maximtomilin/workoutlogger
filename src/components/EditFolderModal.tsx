@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import LineIcon from '@/components/LineIcon';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import { StyledButton } from '@/components/StyledButton';
 import {
   createWorkoutFolder,
@@ -85,7 +86,7 @@ export default function EditFolderModal({ target, workouts, folders, onClose, on
             <StyledButton label="Cancel" variant="plain" onPress={onClose} disabled={busy} />
           </View>
 
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <KeyboardScrollView contentContainerStyle={styles.content}>
             <View style={styles.card}>
               <Text style={styles.label}>Name</Text>
               <TextInput
@@ -181,7 +182,7 @@ export default function EditFolderModal({ target, workouts, folders, onClose, on
                 )}
               </>
             )}
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
       </SafeAreaView>
     </Modal>

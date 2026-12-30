@@ -2,7 +2,6 @@ import { useRef, useState, type ReactNode } from 'react';
 import {
   Modal,
   Platform,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import { StyledButton } from '@/components/StyledButton';
 import { hexToHsv, hsvToHex, parseHex, textOn, type Hsv } from '@/theme/colorMath';
 import { sharedStyles } from '@/theme/sharedStyles';
@@ -115,8 +115,7 @@ export default function CustomColorModal({ initial, onClose, onPick }: Props) {
             <StyledButton label="Cancel" variant="plain" onPress={onClose} />
           </View>
 
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            {/* The field is at the top, so the keyboard never covers it */}
+          <KeyboardScrollView contentContainerStyle={styles.content}>
             <View style={styles.card}>
               <View style={[styles.preview, { backgroundColor: color }]}>
                 <Text style={[styles.previewText, { color: textOn(color) }]}>Your workout</Text>
@@ -186,7 +185,7 @@ export default function CustomColorModal({ initial, onClose, onPick }: Props) {
               onPress={() => onPick(color)}
               disabled={!codeIsValid}
             />
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
       </SafeAreaView>
     </Modal>

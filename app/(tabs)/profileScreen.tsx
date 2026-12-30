@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -10,6 +9,7 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import LineIcon from '@/components/LineIcon';
 import OptionButton from '@/components/OptionButton';
 import { StyledButton } from '@/components/StyledButton';
@@ -228,9 +228,8 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView
+      <KeyboardScrollView
         contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
-        keyboardShouldPersistTaps="handled"
       >
         <Text style={[styles.title, styles.titleBlock]}>Profile</Text>
 
@@ -487,7 +486,7 @@ export default function ProfileScreen() {
         {error && <Text style={styles.error}>{error}</Text>}
 
         <StyledButton label="Sign out" variant="secondary" onPress={signOut} isLoading={signingOut} />
-      </ScrollView>
+      </KeyboardScrollView>
     </SafeAreaView>
   );
 }

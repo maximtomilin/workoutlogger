@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
 import FolderPicker from '@/components/FolderPicker';
 import IconButton from '@/components/IconButton';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import ReorderableList, { useDragScroll } from '@/components/ReorderableList';
 import { moveItem } from '@/components/reorder';
 import { StyledButton } from '@/components/StyledButton';
@@ -170,11 +171,7 @@ export default function NewWorkoutScreen() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ headerShown: true, title: 'New workout' }} />
 
-      <ScrollView
-        {...scrollProps}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardScrollView {...scrollProps} contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <Text style={styles.label}>Name</Text>
           <TextInput
@@ -307,7 +304,7 @@ export default function NewWorkoutScreen() {
           onPress={save}
           isLoading={saving}
         />
-      </ScrollView>
+      </KeyboardScrollView>
 
       <ExercisePicker
         visible={pickerOpen}
