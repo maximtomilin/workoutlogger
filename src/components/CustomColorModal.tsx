@@ -116,7 +116,6 @@ export default function CustomColorModal({ initial, onClose, onPick }: Props) {
           </View>
 
           <KeyboardScrollView contentContainerStyle={styles.content}>
-            {/* The field is at the top, so the keyboard never covers it */}
             <View style={styles.card}>
               <View style={[styles.preview, { backgroundColor: color }]}>
                 <Text style={[styles.previewText, { color: textOn(color) }]}>Your workout</Text>
