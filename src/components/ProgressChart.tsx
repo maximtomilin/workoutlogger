@@ -8,6 +8,7 @@ export type ChartPoint = { time: number; value: number; label: string };
 type Props = {
   points: ChartPoint[]; // oldest first
   color: string;
+  wholeNumbers?: boolean; // for values such as reps
   height?: number;
   description?: string; // read out by screen readers
 };
@@ -24,6 +25,7 @@ const formatDate = (time: number) =>
 export default function ProgressChart({
   points,
   color,
+  wholeNumbers = false,
   height = 190,
   description = 'Line chart. Every session is listed below it.',
 }: Props) {
@@ -36,8 +38,10 @@ export default function ProgressChart({
   const max = Math.max(...values);
   // Give the line some breathing room, and never go below zero
   const pad = max === min ? 5 : (max - min) * 0.15;
-  const lo = Math.max(0, min - pad);
-  const hi = max + pad;
+  const lowest = Math.max(0, min - pad);
+  const lo = wholeNumbers ? Math.floor(lowest) : lowest;
+  // For whole numbers the range is even, so the line in the middle has a whole number too
+  const hi = wholeNumbers ? lo + 2 * Math.ceil((max + pad - lo) / 2) : max + pad;
 
   const right = width - PAD_RIGHT;
   const innerW = Math.max(0, right - PAD_SIDE);

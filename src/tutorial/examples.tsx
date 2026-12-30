@@ -8,12 +8,13 @@ import ProgressChart from '@/components/ProgressChart';
 import SetRow, { SetRowTitles } from '@/components/SetRow';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
-import WeekStrip, { startOfWeek } from '@/components/WeekStrip';
+import WeekStrip from '@/components/WeekStrip';
 import WorkoutCard from '@/components/WorkoutCard';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 import { getWorkoutColor } from '@/theme/workoutColors';
 import type { TutorialExample } from '@/tutorial/parts';
+import { startOfWeek } from '@/types/week';
 
 // Made-up data in the app's own components. Nothing here loads or saves anything.
 

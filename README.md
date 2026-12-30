@@ -10,8 +10,9 @@ A mobile-first workout logging app built with Expo, React Native, and TypeScript
 - Edit workouts and manage the exercises in each plan.
 - Start or resume a workout session and log reps and weight for each set.
 - Optionally configure a per-workout rest timer that starts after each logged set, and get a notification when it ends in the Android app.
-- Browse saved exercises and view progress charts.
-- Review completed workouts, including duration and training volume.
+- Browse saved exercises and view charts of weight, estimated one-rep max or reps.
+- Review completed workouts in a month calendar, with new records and the change since last time per exercise.
+- See your training days per week, sets per muscle, and which exercises go up or down.
 - Export workout history as a text file.
 - Share a personal friend code, send and respond to friend requests, and view accepted friends.
 - On Android, log complete workouts without a connection. They sync to the server later.

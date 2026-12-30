@@ -2,14 +2,9 @@ import { Text, View } from 'react-native';
 import LineIcon from '@/components/LineIcon';
 import { textOn } from '@/theme/colorMath';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { weekday } from '@/types/week';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-const weekday = (date: Date) => (date.getDay() + 6) % 7; // 0 is Monday
-
-export function startOfWeek(now = new Date()): Date {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday(now));
-}
 
 type Props = {
   workouts: { completedAt: string; color: string }[]; // this week's, latest first

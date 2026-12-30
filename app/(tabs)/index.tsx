@@ -6,7 +6,7 @@ import { useTabBarSpace } from '@/components/FloatingTabBar';
 import EditFolderModal from '@/components/EditFolderModal';
 import FolderCard from '@/components/FolderCard';
 import { StyledButton } from '@/components/StyledButton';
-import WeekStrip, { startOfWeek } from '@/components/WeekStrip';
+import WeekStrip from '@/components/WeekStrip';
 import WorkoutCard from '@/components/WorkoutCard';
 import { getWorkoutFolders } from '@/services/workoutFolderService';
 import {
@@ -22,6 +22,7 @@ import { getMyStreak, type StreakSummary } from '@/services/streakService';
 import { useSettingsStore } from '@/state/useSettingsStore';
 import type { WorkoutFolder, WorkoutSession } from '@/types';
 import { groupWorkouts, type WorkoutGroup } from '@/types/groupWorkouts';
+import { startOfWeek } from '@/types/week';
 import { useSyncStatus } from '@/offline/syncStatus';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
