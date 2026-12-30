@@ -4,6 +4,8 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { WorkoutStore } from '../src/offline/store';
 import { pullSnapshot, pushSessions } from '../src/offline/sync';
 import { OfflineError, type Remote } from '../src/offline/types';
+import { migrate } from '../src/offline/sql';
+import { groupWorkouts } from '../src/types/groupWorkouts';
 import { getWorkoutColor, suggestWorkoutColor, WORKOUT_COLORS } from '../src/theme/workoutColors';
 import { asUser, openPhoneDatabase, openServer, OTHER_USER, remoteFor } from './helpers';
 
@@ -42,7 +44,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await pg.exec('truncate exercises, workouts, workout_sessions cascade');
+  await pg.exec('truncate exercises, workouts, workout_folders, workout_sessions cascade');
   clock = Date.now() - 2 * DAY;
   bench = await addExercise('Bench press', 'Chest');
   press = await addExercise('Dumbbell press', 'Chest');
@@ -414,5 +416,64 @@ describe('workout colors', () => {
     const second = suggestWorkoutColor([first]);
     expect(second).not.toBe(first);
     expect(getWorkoutColor(null, plan)).toBe(getWorkoutColor(undefined, plan));
+  });
+});
+
+describe('folders', () => {
+  const folderOf = async (id: string) => (await store.getWorkout(id)).folder_id;
+
+  it('reach the phone and follow changes made elsewhere', async () => {
+    const { id } = await one<{ id: string }>(
+      `insert into workout_folders (name) values ('Push pull legs') returning id`);
+    await asUser(pg, 'update workouts set folder_id = $1', [id]);
+    await pullSnapshot(store, remote);
+    expect(await store.getWorkoutFolders()).toMatchObject([{ id, name: 'Push pull legs' }]);
+    expect(await folderOf(plan)).toBe(id);
+
+    // Deleted on the web: the workout stays
+    await asUser(pg, 'delete from workout_folders');
+    await pullSnapshot(store, remote);
+    expect(await store.getWorkoutFolders()).toEqual([]);
+    expect(await folderOf(plan)).toBeNull();
+  });
+
+  it('are changed on the phone the same way as on the server', async () => {
+    const created_at = new Date(clock).toISOString();
+    await store.putWorkoutFolder({ id: 'a', name: 'A', created_at }, [plan]);
+    expect(await folderOf(plan)).toBe('a');
+    await store.putWorkoutFolder({ id: 'b', name: 'B', created_at }, [plan]);
+    expect(await folderOf(plan)).toBe('b');
+    await store.putWorkoutFolder({ id: 'b', name: 'B2', created_at }, []);
+    expect(await folderOf(plan)).toBeNull();
+    await store.putWorkoutFolder({ id: 'b', name: 'B2', created_at }, [plan]);
+    await store.removeWorkoutFolder('b');
+    expect(await folderOf(plan)).toBeNull();
+    expect(await store.getWorkoutFolders()).toMatchObject([{ name: 'A' }]);
+  });
+
+  it('are optional, for a server that does not have them yet', async () => {
+    const { workout_folders: _, ...old } = await remote.fetchSnapshot();
+    expect(await store.applySnapshot(old, store.planRevision)).toBe(true);
+    expect(await store.getWorkoutFolders()).toEqual([]);
+  });
+
+  it('are added to a phone that already has workouts', async () => {
+    const sql = openPhoneDatabase();
+    await migrate(sql);
+    // Back to how the previous version of the app left it
+    await sql.exec(`drop table workout_folders; alter table workouts drop column folder_id;
+      insert into workouts (id, name) values ('w', 'Push'); pragma user_version = 2;`);
+    const updated = await WorkoutStore.open(sql, randomUUID);
+    expect(await updated.getWorkouts()).toMatchObject([{ name: 'Push', folder_id: null }]);
+  });
+
+  it('show a workout outside its folder when the folder is gone', () => {
+    const folder = { id: 'f', name: 'F', created_at: '' };
+    const workout = (id: string, folder_id: string | null) => ({ id, name: id, created_at: '', folder_id });
+    const [inside, gone, none] = [workout('1', 'f'), workout('2', 'deleted'), workout('3', null)];
+    expect(groupWorkouts([inside, gone, none], [folder])).toEqual({
+      groups: [{ folder, workouts: [inside] }],
+      loose: [gone, none],
+    });
   });
 });

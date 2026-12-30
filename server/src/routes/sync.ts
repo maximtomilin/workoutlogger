@@ -2,6 +2,7 @@ import type { AddRoute } from './userRoutes.ts';
 
 const SNAPSHOT_TABLES = [
   'exercises',
+  'workout_folders',
   'workouts',
   'workout_exercises',
   'workout_exercise_originals',

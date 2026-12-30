@@ -7,6 +7,7 @@ import type {
   Workout,
   WorkoutExercise,
   WorkoutExerciseWithExercise,
+  WorkoutFolder,
   WorkoutSession,
 } from '../types';
 import { DEFAULT_TARGET_SETS } from '../types';
@@ -118,6 +119,12 @@ export class WorkoutStore {
       if (!row) throw new Error('This workout no longer exists.');
       return toWorkout(row);
     });
+  }
+
+  getWorkoutFolders(): Promise<WorkoutFolder[]> {
+    return this.read(() =>
+      this.sql.all<WorkoutFolder>('select * from workout_folders order by name collate nocase, id')
+    );
   }
 
   isLocalWorkout(id: string): Promise<boolean> {
@@ -234,6 +241,28 @@ export class WorkoutStore {
     return this.write(async () => {
       await this.deleteWorkoutRows(id);
       await this.sql.run('update workout_sessions set workout_id = null where workout_id = ?', id);
+    });
+  }
+
+  // The folder holds exactly these workouts afterwards
+  putWorkoutFolder(folder: WorkoutFolder, workoutIds: string[]): Promise<void> {
+    this.planRevision++;
+    return this.write(async () => {
+      await this.insertWorkoutFolders([folder]);
+      await this.sql.run('update workouts set folder_id = null where folder_id = ?', folder.id);
+      await this.sql.run(
+        'update workouts set folder_id = ? where id in (select value from json_each(?))',
+        folder.id,
+        JSON.stringify(workoutIds)
+      );
+    });
+  }
+
+  removeWorkoutFolder(id: string): Promise<void> {
+    this.planRevision++;
+    return this.write(async () => {
+      await this.sql.run('update workouts set folder_id = null where folder_id = ?', id);
+      await this.sql.run('delete from workout_folders where id = ?', id);
     });
   }
 
@@ -629,6 +658,8 @@ export class WorkoutStore {
         incoming
       );
       await this.insertWorkouts(snapshot.workouts);
+      await this.sql.run('delete from workout_folders');
+      await this.insertWorkoutFolders(snapshot.workout_folders ?? []);
       await this.insertWorkoutExercises(snapshot.workout_exercises);
       await this.sql.run(
         `delete from workout_exercise_originals
@@ -801,13 +832,21 @@ export class WorkoutStore {
     await this.sql.run(
       `insert or replace into workouts (
          id, name, created_at, is_temporary, rest_timer_enabled, rest_timer_seconds, color,
-         local_only
+         folder_id, local_only
        )
        select value ->> 'id', value ->> 'name', value ->> 'created_at',
          coalesce(value ->> 'is_temporary', 0), coalesce(value ->> 'rest_timer_enabled', 0),
          coalesce(value ->> 'rest_timer_seconds', 60), value ->> 'color',
-         coalesce(value ->> 'local_only', 0)
+         value ->> 'folder_id', coalesce(value ->> 'local_only', 0)
        from json_each(?)`,
+      JSON.stringify(rows)
+    );
+  }
+
+  private async insertWorkoutFolders(rows: WorkoutFolder[]): Promise<void> {
+    await this.sql.run(
+      `insert or replace into workout_folders (id, name, created_at)
+       select value ->> 'id', value ->> 'name', value ->> 'created_at' from json_each(?)`,
       JSON.stringify(rows)
     );
   }

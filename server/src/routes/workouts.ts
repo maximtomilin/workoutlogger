@@ -6,6 +6,7 @@ import {
   integer,
   nullableInteger,
   nullableText,
+  nullableUuid,
   object,
   text,
   updateById,
@@ -15,6 +16,7 @@ import {
 const workoutFields = {
   name: text,
   color: nullableText,
+  folder_id: nullableUuid,
   is_temporary: { type: 'boolean' },
   rest_timer_enabled: { type: 'boolean' },
   rest_timer_seconds: integer,

@@ -4,15 +4,17 @@ import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
+import FolderPicker from '@/components/FolderPicker';
 import IconButton from '@/components/IconButton';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
 import { addExerciseToWorkout } from '@/services/workoutExerciseService';
+import { getWorkoutFolders } from '@/services/workoutFolderService';
 import { createWorkout, deleteWorkout, getWorkouts } from '@/services/workoutService';
 import { deleteSession, startSession } from '@/services/workoutSessionService';
 import { parseRepRange } from '@/types/repRange';
 import { parseRestDuration } from '@/types/restTimer';
-import { DEFAULT_TARGET_SETS, type Exercise } from '@/types';
+import { DEFAULT_TARGET_SETS, type Exercise, type WorkoutFolder } from '@/types';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 import { suggestWorkoutColor } from '@/theme/workoutColors';
@@ -32,6 +34,8 @@ export default function NewWorkoutScreen() {
   const [pickedColor, setPickedColor] = useState<string | null>(null);
   const [suggestedColor, setSuggestedColor] = useState<string>(suggestWorkoutColor([]));
   const color = pickedColor ?? suggestedColor;
+  const [folders, setFolders] = useState<WorkoutFolder[]>([]);
+  const [folderId, setFolderId] = useState<string | null>(null);
   const [selected, setSelected] = useState<SelectedExercise[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,6 +49,9 @@ export default function NewWorkoutScreen() {
     getWorkouts()
       .then((workouts) => setSuggestedColor(suggestWorkoutColor(workouts.map((w) => w.color))))
       .catch((e: unknown) => console.warn('Could not suggest a color', e));
+    getWorkoutFolders()
+      .then(setFolders)
+      .catch((e: unknown) => console.warn('Could not load the folders', e));
   }, []);
 
   function addExercise(exercise: Exercise) {
@@ -101,6 +108,7 @@ export default function NewWorkoutScreen() {
         name: name.trim(),
         color,
         is_temporary: temporary,
+        ...(folderId !== null && !temporary ? { folder_id: folderId } : {}),
         rest_timer_enabled: restTimerEnabled,
         ...(restTimerSeconds !== null ? { rest_timer_seconds: restTimerSeconds } : {}),
       });
@@ -173,6 +181,13 @@ export default function NewWorkoutScreen() {
           <Text style={styles.label}>Color</Text>
           <ColorPicker value={color} onChange={setPickedColor} />
         </View>
+
+        {folders.length > 0 && !temporary && (
+          <View style={styles.card}>
+            <Text style={styles.label}>Folder</Text>
+            <FolderPicker folders={folders} value={folderId} onChange={setFolderId} />
+          </View>
+        )}
 
         <View style={styles.titleBlock}>
           <Text style={styles.heading}>Exercises</Text>

@@ -1,4 +1,4 @@
-import type { Exercise, LoggedSet, Workout, WorkoutExercise } from '../types';
+import type { Exercise, LoggedSet, Workout, WorkoutExercise, WorkoutFolder } from '../types';
 
 export type SessionSwap = {
   session_id: string;
@@ -9,6 +9,7 @@ export type SessionSwap = {
 // Everything the phone keeps a copy of
 export type Snapshot = {
   exercises: Exercise[];
+  workout_folders?: WorkoutFolder[]; // missing when the server is older than the app
   workouts: Workout[];
   workout_exercises: WorkoutExercise[];
   workout_exercise_originals: { workout_exercise_id: string; original_exercise_id: string }[];
