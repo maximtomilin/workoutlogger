@@ -8,6 +8,8 @@ import type * as sets from '../src/services/loggedSetService';
 import type * as setsAndroid from '../src/services/loggedSetService.android';
 import type * as progress from '../src/services/progressService';
 import type * as progressAndroid from '../src/services/progressService.android';
+import type * as restNotifications from '../src/services/restNotificationService';
+import type * as restNotificationsAndroid from '../src/services/restNotificationService.android';
 import type * as workoutExercises from '../src/services/workoutExerciseService';
 import type * as workoutExercisesAndroid from '../src/services/workoutExerciseService.android';
 import type * as workouts from '../src/services/workoutService';
@@ -26,6 +28,7 @@ export type Checked = [
   Matches<typeof exportsAndroid, typeof exports>,
   Matches<typeof setsAndroid, typeof sets>,
   Matches<typeof progressAndroid, typeof progress>,
+  Matches<typeof restNotificationsAndroid, typeof restNotifications>,
   Matches<typeof workoutExercisesAndroid, typeof workoutExercises>,
   Matches<typeof workoutsAndroid, typeof workouts>,
   Matches<typeof foldersAndroid, typeof folders>,

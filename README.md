@@ -9,7 +9,7 @@ A mobile-first workout logging app built with Expo, React Native, and TypeScript
 - Group workouts into folders, such as one per training split.
 - Edit workouts and manage the exercises in each plan.
 - Start or resume a workout session and log reps and weight for each set.
-- Optionally configure a per-workout rest timer that starts after each logged set.
+- Optionally configure a per-workout rest timer that starts after each logged set, and get a notification when it ends in the Android app.
 - Browse saved exercises and view progress charts.
 - Review completed workouts, including duration and training volume.
 - Export workout history as a text file.
@@ -69,6 +69,12 @@ To build one with Expo instead, create `EXPO_PUBLIC_API_URL` in the `preview` en
 ```sh
 npx eas-cli build --platform android --profile preview
 ```
+
+## Rest timer notifications
+
+Only the Android app sends these. It asks for permission the first time a set starts a rest timer. The phone schedules the notification itself, so it works without a connection. It counts as an alarm clock, because phones may delay other notifications while the screen is off.
+
+`USE_EXACT_ALARM` in `app.json` lets the app do this without an extra permission screen. Google Play only allows it for alarm, timer and calendar apps, so check that before publishing there.
 
 ## Available commands
 
