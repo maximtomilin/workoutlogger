@@ -59,6 +59,9 @@ sh('settings put secure show_ime_with_hard_keyboard 1')
 print(adb('install','-r',sys.argv[1])); sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS'); sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(12)
 
 def login():
+    for _ in range(20):
+        if len(fields())>1: break
+        time.sleep(3)
     f=fields(); tapb(f[0]['b']); sh('input text test.user@example.com'); hide()
     tapb(fields()[1]['b']); sh('input text password123'); hide(); tap('Sign in'); time.sleep(5)
     tap('Skip tutorial'); time.sleep(4); shot('home')

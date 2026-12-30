@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [main, touch, fix, both]
+        code: [fix, both]
     env:
       EXPO_PUBLIC_API_URL: http://10.0.2.2:3000/api
     steps:
@@ -25,7 +25,6 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - if: matrix.code == 'both'
         run: git -c user.name=ci -c user.email=ci@example.com merge --no-edit origin/keyboard-fix
-      - run: git show origin/drag-touch-test:.github/emulator/instrument.py | python3 -
       - run: npm ci
       - run: |
           npx expo prebuild --platform android --no-install
@@ -44,8 +43,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [main, touch, fix, both]
+        code: [fix, both]
         still: [true, false]
+        round: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -72,6 +72,3 @@ jobs:
           profile: pixel
           disable-animations: ${{ matrix.still }}
           script: python3 .github/emulator/check.py apk/app-release.apk
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with: { name: "shots-${{ matrix.code }}-${{ matrix.still }}", path: shots, retention-days: 3 }
