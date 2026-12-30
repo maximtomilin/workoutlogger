@@ -75,6 +75,16 @@ export async function updateWorkoutExerciseRepRanges(
   return data;
 }
 
+export async function reorderWorkoutExercises(
+  workoutId: string,
+  ids: string[]
+): Promise<WorkoutExercise[]> {
+  await requireOnline('edit a workout');
+  const data = await api.put<WorkoutExercise[]>(`/workouts/${workoutId}/exercise-order`, { ids });
+  await (await getStore()).putWorkoutExercises(data);
+  return data;
+}
+
 export async function removeExerciseFromWorkout(id: string): Promise<void> {
   await requireOnline('edit a workout');
   await api.delete(`/workout-exercises/${id}`);

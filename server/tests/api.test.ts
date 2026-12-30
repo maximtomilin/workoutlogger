@@ -93,6 +93,28 @@ describe('workouts', () => {
     expect((await me.ok('PATCH', `/workouts/${workout.id}`, { name: 'Pull', color: null })).name).toBe('Pull');
   });
 
+  it('puts the exercises of a workout in another order', async () => {
+    const { workout, items, dips } = await createPlan(me);
+    items.push(await me.ok('POST', `/workouts/${workout.id}/exercises`, { exercise_id: dips.id, position: 7 }));
+    const [bench, fly, last] = items.map((i) => i.id);
+    const order = (ids: string[]) => me.call('PUT', `/workouts/${workout.id}/exercise-order`, { ids });
+    const saved = async () => (await me.ok('GET', `/workouts/${workout.id}/exercises`)).map((i: any) => i.id);
+
+    const { body } = await order([last, bench, fly]);
+    expect(body).toMatchObject([
+      { id: last, position: 0 }, { id: bench, position: 1, target_sets: 4 }, { id: fly, position: 2 },
+    ]);
+    expect(await saved()).toEqual([last, bench, fly]);
+
+    // A list that doesn't match the workout changes nothing
+    for (const ids of [[bench, fly], [bench, fly, fly], [bench, fly, last, randomUUID()], []]) {
+      expect((await order(ids)).status).toBe(409);
+    }
+    expect((await other.call('PUT', `/workouts/${workout.id}/exercise-order`, { ids: [bench, fly, last] })).status).toBe(404);
+    expect(await saved()).toEqual([last, bench, fly]);
+    await me.ok('POST', `/workouts/${workout.id}/exercises`, { exercise_id: dips.id, position: 3 });
+  });
+
   it('keeps a swap for the plan when the workout is finished', async () => {
     const { workout, items, dips } = await createPlan(me);
     const session = await me.ok('POST', '/sessions', { workout_id: workout.id, workout_name: 'Push' });

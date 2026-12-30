@@ -274,6 +274,13 @@ describe('syncing', () => {
   });
 });
 
+it('trains in the new order after the exercises were moved', async () => {
+  const [first, second] = await store.getWorkoutExercises(plan);
+  await store.putWorkoutExercises([{ ...second, position: 0 }, { ...first, position: 1 }]);
+  const items = await store.getWorkoutExercises(plan);
+  expect(items.map((i) => i.exercise.name)).toEqual(['Squat', 'Bench press']);
+});
+
 describe('swaps', () => {
   const items = () =>
     asUser(pg, 'select exercise_id from workout_exercises order by position');

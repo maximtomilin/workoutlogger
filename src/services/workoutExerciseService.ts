@@ -59,6 +59,14 @@ export function updateWorkoutExerciseRepRanges(
   return api.put(`/workouts/${workoutId}/rep-ranges`, { enabled });
 }
 
+// Saves a new order. ids are those of all its workout exercises, first one on top.
+export function reorderWorkoutExercises(
+  workoutId: string,
+  ids: string[]
+): Promise<WorkoutExercise[]> {
+  return api.put(`/workouts/${workoutId}/exercise-order`, { ids });
+}
+
 export function removeExerciseFromWorkout(id: string): Promise<void> {
   return api.delete(`/workout-exercises/${id}`);
 }
