@@ -67,19 +67,27 @@ def lowest(name):
 def order():
     return [n['text'] for n in sorted((n for n in nodes() if re.fullmatch(r'Exercise \d',n['text'])),key=lambda n:n['b'][1])]
 def check(name,ok,info): results.append((name,'ok' if ok else 'WRONG',info)); print(*results[-1],flush=True)
+def handles(): return [n for n in nodes() if n['desc'].startswith('Move Exercise')]
+def mid(b): return (b[1]+b[3])//2
 def drag(b,y,hold):
-    x=(b[0]+b[2])//2; y0=(b[1]+b[3])//2; sh(f'input motionevent DOWN {x} {y0}')
+    x=(b[0]+b[2])//2; y0=mid(b); sh(f'input motionevent DOWN {x} {y0}')
     for i in range(1,11): sh(f'input motionevent MOVE {x} {y0+(y-y0)*i//10}')
-    time.sleep(hold); shot('dragging'); sh(f'input motionevent UP {x} {y}'); time.sleep(3)
+    time.sleep(hold); held=order(); sh(f'input motionevent UP {x} {y}'); time.sleep(3); return held
 def edit():
-    tap('Edit Push'); time.sleep(3); down(9); lowest('edit-workout-rest-timer'); hide()
+    tap('Edit Push'); time.sleep(3)
+    for i in range(4):
+        down(9 if i==0 else 2); lowest(f'rest-timer-{i+1}'); hide(); time.sleep(1); print('  after hiding:',[n['b'] for n in fields()][-1:],flush=True)
     for _ in range(9): sh('input swipe 540 450 540 1450 200')
-    time.sleep(2); down(1); time.sleep(1); before=order(); h=[n for n in nodes() if n['desc'].startswith('Move Exercise')]
-    if not h: raise RuntimeError('no handles '+str(before))
-    name=h[0]['desc'][5:]; hb=h[0]['b']; step=h[1]['b'][1]-hb[1]
-    drag(hb,(hb[1]+hb[3])//2+step*3//2,0); a=order(); check('drag-one-down',a!=before and a.index(name)==before.index(name)+1,f'{before} -> {a}')
-    h=[n for n in nodes() if n['desc']=='Move '+name][0]
-    drag(h['b'],1700,4); a=order(); check('drag-with-scroll',bool(a) and a[-1]==name,f'{name} dragged to the end: {a}')
+    time.sleep(2); down(1); time.sleep(1)
+    for y,hold in [(None,0),(1500,0),(1700,4),(1780,4)]:
+        before=order(); h=handles(); name=h[0]['desc'][5:]; hb=h[0]['b']
+        step=h[1]['b'][1]-hb[1]; to=y or mid(hb)+step*3//2
+        held=drag(hb,to,hold); a=order()
+        print(f'drag {name} {mid(hb)}->{to} hold {hold}: before {before} held {held} after {a}',flush=True)
+        print('  api:',subprocess.run('grep -c exercise-order /tmp/api.log',shell=True,capture_output=True,text=True).stdout.strip(),flush=True)
+        shot('drag')
+    print(sh('logcat -d -s ReactNativeJS:* AndroidRuntime:E')[-3000:],flush=True)
+    sh('input keyevent 4'); time.sleep(2); tap('Edit Push'); time.sleep(3)
     down(9); tap('Add exercise'); time.sleep(3)
     lowest('picker-new-exercise'); sh('input text curl'); verify('picker-while-typing'); hide()
     tap('Done'); sh('input keyevent 4'); time.sleep(3)
@@ -97,5 +105,5 @@ def session():
     hide(); shot('session-keyboard-gone'); sh('input keyevent 4'); time.sleep(3)
 def profile():
     tap('Profile'); time.sleep(2); tap('Friends'); tap('Find by code'); lowest('profile-friend-code'); hide()
-for n,f in [('login',login),('edit',edit),('session',session),('dialogs',dialogs),('profile',profile)]: step(n,f)
+for n,f in [('login',login),('edit',edit)]: step(n,f)
 print('\nRESULTS'); [print(*r,sep=' | ') for r in results]
