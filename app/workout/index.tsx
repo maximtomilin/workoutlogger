@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
 import IconButton from '@/components/IconButton';
+import ReorderableList, { useDragScroll } from '@/components/ReorderableList';
+import { moveItem } from '@/components/reorder';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
 import { addExerciseToWorkout } from '@/services/workoutExerciseService';
@@ -38,6 +40,7 @@ export default function NewWorkoutScreen() {
   const [temporary, setTemporary] = useState(false);
   const [restTimerEnabled, setRestTimerEnabled] = useState(false);
   const [restTimerInput, setRestTimerInput] = useState('01:00');
+  const { scroll, scrollProps } = useDragScroll();
   const [error, setError] = useState<string | null>(null);
 
   // Start with a color the other workouts don't have yet
@@ -159,7 +162,11 @@ export default function NewWorkoutScreen() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ headerShown: true, title: 'New workout' }} />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        {...scrollProps}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.card}>
           <Text style={styles.label}>Name</Text>
           <TextInput
@@ -181,52 +188,65 @@ export default function NewWorkoutScreen() {
             going up in weight next time.
           </Text>
         </View>
-        {selected.map(({ exercise, targetSets, repMin, repMax }) => (
-          <View key={exercise.id} style={styles.card}>
-            <View style={styles.row}>
-              <View style={styles.fill}>
-                <Text style={styles.itemTitle}>{exercise.name}</Text>
-                <Text style={styles.note}>{exercise.muscle_target}</Text>
-              </View>
-              <IconButton
-                icon="close"
-                label={`Remove ${exercise.name}`}
-                onPress={() => removeExercise(exercise.id)}
-              />
-            </View>
+        {selected.length > 0 && (
+          <ReorderableList
+            items={selected}
+            keyOf={(s) => s.exercise.id}
+            nameOf={(s) => s.exercise.name}
+            onMove={(from, to) => setSelected((prev) => moveItem(prev, from, to))}
+            scroll={scroll}
+            disabled={saving}
+            style={styles.exercises}
+            draggedStyle={styles.dragged}
+            renderItem={({ exercise, targetSets, repMin, repMax }, _index, handle) => (
+              <View style={styles.card}>
+                <View style={styles.row}>
+                  <View style={styles.handle}>{handle}</View>
+                  <View style={styles.fill}>
+                    <Text style={styles.itemTitle}>{exercise.name}</Text>
+                    <Text style={styles.note}>{exercise.muscle_target}</Text>
+                  </View>
+                  <IconButton
+                    icon="close"
+                    label={`Remove ${exercise.name}`}
+                    onPress={() => removeExercise(exercise.id)}
+                  />
+                </View>
 
-            <View style={styles.fields}>
-              <TextInput
-                style={styles.smallInput}
-                keyboardType="number-pad"
-                value={targetSets}
-                onChangeText={(t) => updateField(exercise.id, { targetSets: t })}
-                accessibilityLabel="Sets"
-              />
-              <Text style={styles.note}>sets</Text>
-              <TextInput
-                {...placeholders}
-                style={styles.smallInput}
-                keyboardType="number-pad"
-                placeholder="8"
-                value={repMin}
-                onChangeText={(t) => updateField(exercise.id, { repMin: t })}
-                accessibilityLabel="Lowest number of reps"
-              />
-              <Text style={styles.note}>to</Text>
-              <TextInput
-                {...placeholders}
-                style={styles.smallInput}
-                keyboardType="number-pad"
-                placeholder="12"
-                value={repMax}
-                onChangeText={(t) => updateField(exercise.id, { repMax: t })}
-                accessibilityLabel="Highest number of reps"
-              />
-              <Text style={styles.note}>reps</Text>
-            </View>
-          </View>
-        ))}
+                <View style={styles.fields}>
+                  <TextInput
+                    style={styles.smallInput}
+                    keyboardType="number-pad"
+                    value={targetSets}
+                    onChangeText={(t) => updateField(exercise.id, { targetSets: t })}
+                    accessibilityLabel="Sets"
+                  />
+                  <Text style={styles.note}>sets</Text>
+                  <TextInput
+                    {...placeholders}
+                    style={styles.smallInput}
+                    keyboardType="number-pad"
+                    placeholder="8"
+                    value={repMin}
+                    onChangeText={(t) => updateField(exercise.id, { repMin: t })}
+                    accessibilityLabel="Lowest number of reps"
+                  />
+                  <Text style={styles.note}>to</Text>
+                  <TextInput
+                    {...placeholders}
+                    style={styles.smallInput}
+                    keyboardType="number-pad"
+                    placeholder="12"
+                    value={repMax}
+                    onChangeText={(t) => updateField(exercise.id, { repMax: t })}
+                    accessibilityLabel="Highest number of reps"
+                  />
+                  <Text style={styles.note}>reps</Text>
+                </View>
+              </View>
+            )}
+          />
+        )}
         <StyledButton label="Add exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
 
         <View style={styles.card}>
@@ -289,6 +309,9 @@ const makeStyles = (theme: AppTheme) => {
   return {
     ...shared,
     card: { ...shared.card, gap: 12 },
+    exercises: { gap: 16 },
+    dragged: { borderRadius: 24 },
+    handle: { marginLeft: -12, marginRight: -10 },
     fields: {
       flexDirection: 'row' as const,
       flexWrap: 'wrap' as const,
