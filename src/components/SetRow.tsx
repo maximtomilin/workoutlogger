@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import IconButton from '@/components/IconButton';
 import LineIcon from '@/components/LineIcon';
+import { textOn } from '@/theme/colorMath';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 
@@ -98,7 +99,7 @@ export default function SetRow({
         >
           <LineIcon
             name="check"
-            color={done ? '#FFFFFF' : theme.secondaryText}
+            color={done ? textOn(color) : theme.secondaryText}
             size={22}
             strokeWidth={done ? 2 : 1.6}
           />

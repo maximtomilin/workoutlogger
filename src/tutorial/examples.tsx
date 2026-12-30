@@ -12,7 +12,7 @@ import WeekStrip, { startOfWeek } from '@/components/WeekStrip';
 import WorkoutCard from '@/components/WorkoutCard';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
-import { getWorkoutColor, type WorkoutColorName } from '@/theme/workoutColors';
+import { getWorkoutColor } from '@/theme/workoutColors';
 import type { TutorialExample } from '@/tutorial/parts';
 
 // Made-up data in the app's own components. Nothing here loads or saves anything.
@@ -23,7 +23,7 @@ const GREEN = getWorkoutColor('green', '');
 
 function PlanExample() {
   const styles = useAppStyles(makeStyles);
-  const [color, setColor] = useState<WorkoutColorName>('blue');
+  const [color, setColor] = useState('blue');
   return (
     <>
       <View style={styles.card}>
