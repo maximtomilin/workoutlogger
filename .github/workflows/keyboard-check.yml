@@ -1,0 +1,61 @@
+name: Keyboard check (temporary)
+on:
+  push:
+    branches: [keyboard-fix-test]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [fix]
+    env:
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:3000/api
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: tools }
+      - uses: actions/checkout@v7
+        with:
+          path: app
+          ref: ${{ matrix.code == 'main' && 'main' || github.sha }}
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: app/server
+      - working-directory: app
+        run: |
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Start the API
+        working-directory: app/server
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "create role w superuser login password 'w'" -c "create database w owner w"
+          DATABASE_URL=postgres://w:w@127.0.0.1:5432/w JWT_SECRET=$(openssl rand -hex 32) nohup node src/main.ts > /tmp/api.log 2>&1 &
+          sleep 8; tail -5 /tmp/api.log
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel
+          disable-animations: true
+          script: python3 tools/.github/emulator/check.py app/android/app/build/outputs/apk/release/app-release.apk
+      - if: always()
+        run: tail -20 /tmp/api.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots-${{ matrix.code }}
+          path: shots
