@@ -1,0 +1,15 @@
+p='src/components/ReorderableList.tsx'; s=open(p).read()
+def r(a,b):
+    global s
+    assert s.count(a)==1,a; s=s.replace(a,b)
+r("onStartShouldSetPanResponder: () => !latest.current.disabled,","onStartShouldSetPanResponder: () => { console.log('DL should', latest.current.label, 'disabled', latest.current.disabled); return !latest.current.disabled; },")
+r("onPanResponderTerminationRequest: () => false,","onPanResponderTerminationRequest: () => { console.log('DL termreq', latest.current.label); return false; },\n      onPanResponderReject: () => console.log('DL reject', latest.current.label),")
+r("onPanResponderRelease: () => latest.current.onEnd(true),","onPanResponderRelease: (_e, g) => { console.log('DL release', latest.current.label, Math.round(g.dy)); latest.current.onEnd(true); },")
+r("onPanResponderTerminate: () => latest.current.onEnd(false),","onPanResponderTerminate: () => { console.log('DL terminate', latest.current.label); latest.current.onEnd(false); },")
+r("    const rows = items.map((item) => layouts.current.get(keyOf(item)));\n","    const rows = items.map((item) => layouts.current.get(keyOf(item)));\n    console.log('DL start', index, 'busy', !!drag.current, 'dragged', draggedKey, 'rows', rows.map((x) => (x ? Math.round(x.y) : 'none')).join(','));\n")
+r("    const current = stop();\n    if (!current) return;\n","    const current = stop();\n    console.log('DL end', dropped, current ? current.from + '>' + current.to : 'no drag');\n    if (!current) return;\n")
+open(p,'w').write(s)
+p='app/workout/[id].tsx'; s=open(p).read()
+r("      setItems((prev) => [...prev].sort((a, b) => before","      console.log('DL save failed', String(e));\n      setItems((prev) => [...prev].sort((a, b) => before")
+r("    const after = moveItem(items, from, to);\n","    const after = moveItem(items, from, to);\n    console.log('DL move', from, to);\n")
+open(p,'w').write(s)

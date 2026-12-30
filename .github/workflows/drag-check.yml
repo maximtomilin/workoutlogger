@@ -11,13 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [main, fix, both]
+        code: [main, touch, fix, both]
     env:
       EXPO_PUBLIC_API_URL: http://10.0.2.2:3000/api
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.code == 'main' && 'main' || 'drag-touch-fix' }}
+          ref: ${{ matrix.code == 'main' && 'main' || matrix.code == 'touch' && 'f8b51f3cd12687d7452d9c6a9449922cc46571cc' || 'drag-touch-fix' }}
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
@@ -25,6 +25,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - if: matrix.code == 'both'
         run: git -c user.name=ci -c user.email=ci@example.com merge --no-edit origin/keyboard-fix
+      - run: git show origin/drag-touch-test:.github/emulator/instrument.py | python3 -
       - run: npm ci
       - run: |
           npx expo prebuild --platform android --no-install
@@ -43,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [main, fix, both]
+        code: [main, touch, fix, both]
         still: [true, false]
     steps:
       - uses: actions/checkout@v7

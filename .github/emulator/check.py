@@ -67,6 +67,7 @@ def api_get(path):
     return json.load(urllib.request.urlopen(urllib.request.Request(API+path,headers={'authorization':'Bearer '+t})))
 def saved(): return [i['exercise']['name'] for i in api_get(f"/workouts/{w['id']}/exercises")]
 def handles(): return sorted((n for n in nodes() if n['desc'].startswith('Move Exercise') and n['b'][3]-n['b'][1]>60),key=lambda n:n['b'][1])
+def fixed(): return sorted((n['text'],n['b'][1]) for n in nodes() if n['text'] in ('Exercises','Add exercise') and 230<n['b'][1]<1700)
 def mid(b): return (b[1]+b[3])//2
 login(); tap('Edit Push'); time.sleep(3)
 for _ in range(2): sh('input swipe 700 1400 700 1000 500')
@@ -74,16 +75,17 @@ time.sleep(2); shot('start')
 count={}
 for n in range(36):
     ms=[150,400,1000][n%3]; up=(n//3)%2==1
-    hs=handles(); tops=[h['b'][1] for h in hs]; before=saved()
+    hs=handles(); ref=fixed(); tops=[h['b'][1] for h in hs]; sh('logcat -c'); before=saved()
     h=min(hs,key=lambda h:abs(mid(h['b'])-1000)); name=h['desc'][5:]; y=mid(h['b']); x=(h['b'][0]+h['b'][2])//2
     row=tops[1]-tops[0]; i=before.index(name); to=i-1 if up else i+1
     if not 0<=to<len(before): up=not up; to=i-1 if up else i+1
     want=before[:]; want.insert(to,want.pop(i))
     sh(f'input swipe {x} {y} {x} {y+int(row*1.2)*(-1 if up else 1)} {ms}'); time.sleep(1.5)
-    after=saved(); still=[h['b'][1] for h in handles()]==tops
-    c=count.setdefault(ms,dict(moved=0,wrong=0,unmoved=0,scrolled=0))
-    c['moved' if after==want else 'unmoved' if after==before else 'wrong']+=1; c['scrolled']+=not still
-    print(n,ms,'up' if up else 'down',name,'moved' if after==want else after,'' if still else 'SCREEN SCROLLED',flush=True)
+    after=saved(); still=fixed()==ref; now=handles(); gaps=[b['b'][1]-a['b'][1] for a,b in zip(now,now[1:])]; neat=not gaps or max(gaps)-min(gaps)<12 and [h['desc'][5:] for h in now]==[x for x in after if x in [h['desc'][5:] for h in now]]
+    c=count.setdefault(ms,dict(moved=0,wrong=0,unmoved=0,scrolled=0,messy=0))
+    c['moved' if after==want else 'unmoved' if after==before else 'wrong']+=1; c['scrolled']+=not still; c['messy']+=not neat
+    print(n,ms,'up' if up else 'down',name,'moved' if after==want else after,'' if still else f'SCREEN SCROLLED {ref} {fixed()}','' if neat else 'ROWS MISPLACED '+str([(h['desc'][-1],h['b'][1]) for h in now]),flush=True)
+    if after!=want or not still or not neat: print('   y',y,'|'.join(l.split('ReactNativeJS: ')[-1].strip("'") for l in sh('logcat -d -s ReactNativeJS:*').splitlines() if 'DL ' in l),flush=True)
 # To the bottom edge, held there: the screen should scroll along until the end of the list
 for _ in range(3): sh('input swipe 700 600 700 1400 300')
 time.sleep(1); [sh('input swipe 700 1400 700 1000 500') for _ in range(2)]; time.sleep(2)
