@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorHeader from '@/components/ColorHeader';
 import ExercisePicker from '@/components/ExercisePicker';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import SetRow, { SetRowTitles } from '@/components/SetRow';
 import { StyledButton } from '@/components/StyledButton';
 import {
@@ -435,7 +436,7 @@ export default function SessionScreen() {
         <ActivityIndicator style={styles.spinner} color={theme.text} />
       ) : (
         <SafeAreaView style={styles.screen} edges={['bottom']}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <KeyboardScrollView contentContainerStyle={styles.content}>
             <Text style={[styles.note, styles.titleBlock]}>
               Grey numbers are from your last session. They are used if you leave a field empty when
               you check off a set.
@@ -580,7 +581,7 @@ export default function SessionScreen() {
                 />
               </View>
             )}
-          </ScrollView>
+          </KeyboardScrollView>
         </SafeAreaView>
       )}
 

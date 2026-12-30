@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import { Platform } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthNavigator } from '@/components/AuthNavigator';
 import { useSettingsStore } from '@/state/useSettingsStore';
@@ -13,7 +14,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthNavigator />
+      <KeyboardProvider>
+        <AuthNavigator />
+      </KeyboardProvider>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
       {Platform.OS === 'android' && (
         <NavigationBar style={darkMode ? 'dark' : 'light'} />

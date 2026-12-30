@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
 import IconButton from '@/components/IconButton';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
 import { exportText } from '@/services/exportActions';
@@ -277,7 +278,7 @@ export default function EditWorkoutScreen() {
       {loading ? (
         <ActivityIndicator style={styles.spinner} color={theme.text} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <KeyboardScrollView contentContainerStyle={styles.content}>
           <View style={styles.card}>
             <Text style={styles.label}>Name</Text>
             <TextInput
@@ -496,7 +497,7 @@ export default function EditWorkoutScreen() {
           ) : (
             <StyledButton label="Delete workout" variant="danger" onPress={() => setConfirming(true)} />
           )}
-        </ScrollView>
+        </KeyboardScrollView>
       )}
 
       <ExercisePicker

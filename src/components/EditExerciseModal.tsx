@@ -2,12 +2,12 @@
 import { useEffect, useState } from 'react';
 import {
   Modal,
-  ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import MusclePicker from '@/components/MusclePicker';
 import { StyledButton } from '@/components/StyledButton';
 import { MUSCLES } from '@/types/muscles';
@@ -95,7 +95,7 @@ export default function EditExerciseModal({ exercise, onClose, onSaved, onDelete
             <StyledButton label="Cancel" variant="plain" onPress={onClose} disabled={busy} />
           </View>
 
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <KeyboardScrollView contentContainerStyle={styles.content}>
             <View style={styles.card}>
               <Text style={styles.label}>Name</Text>
               <TextInput
@@ -143,7 +143,7 @@ export default function EditExerciseModal({ exercise, onClose, onSaved, onDelete
                 />
               </>
             )}
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
       </SafeAreaView>
     </Modal>

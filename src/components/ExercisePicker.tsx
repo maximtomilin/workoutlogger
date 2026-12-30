@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Modal,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import MusclePicker from '@/components/MusclePicker';
 import { StyledButton } from '@/components/StyledButton';
 import { createExercise, getExercises } from '@/services/exerciseService';
@@ -100,7 +101,7 @@ export default function ExercisePicker({
           <StyledButton label="Done" onPress={onClose} />
         </View>
 
-        <View style={styles.content}>
+        <KeyboardScrollView contentContainerStyle={styles.content}>
           <TextInput
             style={styles.input}
             placeholder="Search exercises"
@@ -112,16 +113,13 @@ export default function ExercisePicker({
           {loading ? (
             <ActivityIndicator style={styles.spinner} color={theme.text} />
           ) : (
-            <FlatList
-              data={filtered}
-              keyExtractor={(item) => item.id}
-              style={styles.list}
-              keyboardShouldPersistTaps="handled"
-              ListEmptyComponent={<Text style={styles.empty}>No matching exercises.</Text>}
-              renderItem={({ item, index }) => {
+            <ScrollView style={styles.list} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+              {filtered.length === 0 && <Text style={styles.empty}>No matching exercises.</Text>}
+              {filtered.map((item, index) => {
                 const picked = pickedIds.includes(item.id);
                 return (
                   <Pressable
+                    key={item.id}
                     style={[styles.exercise, index > 0 && styles.divider, picked && styles.disabled]}
                     onPress={() => pick(item)}
                     disabled={picked}
@@ -132,8 +130,8 @@ export default function ExercisePicker({
                     </Text>
                   </Pressable>
                 );
-              }}
-            />
+              })}
+            </ScrollView>
           )}
 
           {allowCreate && (
@@ -151,7 +149,7 @@ export default function ExercisePicker({
             </View>
           )}
           {error && <Text style={styles.error}>{error}</Text>}
-        </View>
+        </KeyboardScrollView>
         </View>
       </SafeAreaView>
     </Modal>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
+import KeyboardScrollView from '@/components/KeyboardScrollView';
 import { StyledButton } from '@/components/StyledButton';
 import { useAuthStore } from '@/state/useAuthStore';
 import { sharedStyles } from '@/theme/sharedStyles';
@@ -36,93 +37,88 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-          <View style={styles.titles}>
-            <Text style={styles.title}>Create your account</Text>
-            <Text style={styles.note}>
-              Create an account to keep your workouts and exercises private to you.
-            </Text>
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Email</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              placeholderTextColor={theme.secondaryText}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              textContentType="emailAddress"
-              autoCorrect={false}
-              returnKeyType="next"
-              style={styles.input}
-              testID="register-email"
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="At least 8 characters"
-              placeholderTextColor={theme.secondaryText}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="next"
-              style={styles.input}
-              testID="register-password"
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Confirm password</Text>
-            <TextInput
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Enter your password again"
-              placeholderTextColor={theme.secondaryText}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="done"
-              onSubmitEditing={submit}
-              style={styles.input}
-              testID="register-confirm-password"
-            />
-          </View>
-
-          {error && (
-            <Text style={styles.error} accessibilityRole="alert">
-              {error}
-            </Text>
-          )}
-
-          <StyledButton
-            size="large"
-            label="Create account"
-            onPress={submit}
-            isLoading={submitting}
-            testID="register-submit"
-          />
-
-          <Text style={styles.switchPrompt}>
-            Already have an account?{' '}
-            <Link href="/login" style={styles.switchLink}>
-              Sign in
-            </Link>
+      <KeyboardScrollView contentContainerStyle={styles.form}>
+        <View style={styles.titles}>
+          <Text style={styles.title}>Create your account</Text>
+          <Text style={styles.note}>
+            Create an account to keep your workouts and exercises private to you.
           </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            placeholderTextColor={theme.secondaryText}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            autoCorrect={false}
+            returnKeyType="next"
+            style={styles.input}
+            testID="register-email"
+          />
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Password</Text>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="At least 8 characters"
+            placeholderTextColor={theme.secondaryText}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="next"
+            style={styles.input}
+            testID="register-password"
+          />
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Confirm password</Text>
+          <TextInput
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            placeholder="Enter your password again"
+            placeholderTextColor={theme.secondaryText}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            style={styles.input}
+            testID="register-confirm-password"
+          />
+        </View>
+
+        {error && (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+
+        <StyledButton
+          size="large"
+          label="Create account"
+          onPress={submit}
+          isLoading={submitting}
+          testID="register-submit"
+        />
+
+        <Text style={styles.switchPrompt}>
+          Already have an account?{' '}
+          <Link href="/login" style={styles.switchLink}>
+            Sign in
+          </Link>
+        </Text>
+      </KeyboardScrollView>
     </SafeAreaView>
   );
 }
@@ -132,7 +128,6 @@ const makeStyles = (theme: AppTheme) => {
   return {
     ...shared,
     safeArea: { flex: 1, backgroundColor: theme.background },
-    keyboard: { flex: 1 },
     form: {
       flexGrow: 1,
       justifyContent: 'center' as const,
