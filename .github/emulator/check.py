@@ -75,7 +75,7 @@ def drag(b,y,hold):
     time.sleep(hold); held=order(); sh(f'input motionevent UP {x} {y}'); time.sleep(3); return held
 def edit():
     tap('Edit Push'); time.sleep(3)
-    for i in range(4):
+    for i in range(10):
         down(9 if i==0 else 2); lowest(f'rest-timer-{i+1}'); hide(); time.sleep(1); print('  after hiding:',[n['b'] for n in fields()][-1:],flush=True)
     for _ in range(9): sh('input swipe 540 450 540 1450 200')
     time.sleep(2); down(1); time.sleep(1)
@@ -105,5 +105,5 @@ def session():
     hide(); shot('session-keyboard-gone'); sh('input keyevent 4'); time.sleep(3)
 def profile():
     tap('Profile'); time.sleep(2); tap('Friends'); tap('Find by code'); lowest('profile-friend-code'); hide()
-for n,f in [('login',login),('edit',edit)]: step(n,f)
+for n,f in [('login',login),('edit',edit),('session',session),('dialogs',dialogs),('profile',profile)]: step(n,f)
 print('\nRESULTS'); [print(*r,sep=' | ') for r in results]

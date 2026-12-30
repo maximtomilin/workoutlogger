@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [main, fix, noprops]
+        code: [fix]
     env:
       EXPO_PUBLIC_API_URL: http://10.0.2.2:3000/api
     steps:
@@ -42,8 +42,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [main, fix, noprops]
+        code: [fix]
         still: [true, false]
+        round: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
