@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
+import FolderPicker from '@/components/FolderPicker';
 import IconButton from '@/components/IconButton';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
@@ -16,10 +17,16 @@ import {
   updateWorkoutExercise,
   updateWorkoutExerciseRepRanges,
 } from '@/services/workoutExerciseService';
+import { getWorkoutFolders } from '@/services/workoutFolderService';
 import { deleteWorkout, getWorkout, updateWorkout } from '@/services/workoutService';
 import { parseRepRange } from '@/types/repRange';
 import { formatRestDuration, parseRestDuration } from '@/types/restTimer';
-import { DEFAULT_TARGET_SETS, type Exercise, type WorkoutExerciseWithExercise } from '@/types';
+import {
+  DEFAULT_TARGET_SETS,
+  type Exercise,
+  type WorkoutExerciseWithExercise,
+  type WorkoutFolder,
+} from '@/types';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 import { getWorkoutColor } from '@/theme/workoutColors';
@@ -45,6 +52,9 @@ export default function EditWorkoutScreen() {
   const [color, setColor] = useState('');
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailsMessage, setDetailsMessage] = useState(false);
+  const [folders, setFolders] = useState<WorkoutFolder[]>([]);
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [movingFolder, setMovingFolder] = useState(false);
   const [items, setItems] = useState<WorkoutExerciseWithExercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -69,8 +79,8 @@ export default function EditWorkoutScreen() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getWorkout(id), getWorkoutExercises(id)])
-      .then(([workout, exercises]) => {
+    Promise.all([getWorkout(id), getWorkoutExercises(id), getWorkoutFolders()])
+      .then(([workout, exercises, allFolders]) => {
         if (!active) return;
         const details = {
           name: workout.name,
@@ -79,6 +89,8 @@ export default function EditWorkoutScreen() {
         setSaved(details);
         setName(details.name);
         setColor(details.color);
+        setFolders(allFolders);
+        setFolderId(allFolders.find((f) => f.id === workout.folder_id)?.id ?? null);
         setRestTimerEnabled(workout.rest_timer_enabled ?? false);
         setRestTimerInput(formatRestDuration(workout.rest_timer_seconds ?? 60));
         setItems(exercises);
@@ -112,6 +124,19 @@ export default function EditWorkoutScreen() {
       setError(e instanceof Error ? e.message : 'Could not save the name and color.');
     } finally {
       setSavingDetails(false);
+    }
+  }
+
+  async function moveToFolder(newFolderId: string | null) {
+    setMovingFolder(true);
+    setError(null);
+    try {
+      await updateWorkout(id, { folder_id: newFolderId });
+      setFolderId(newFolderId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not move the workout.');
+    } finally {
+      setMovingFolder(false);
     }
   }
 
@@ -309,6 +334,18 @@ export default function EditWorkoutScreen() {
             />
             {detailsMessage && <Text style={styles.success}>Name and color saved.</Text>}
           </View>
+
+          {folders.length > 0 && (
+            <View style={styles.card}>
+              <Text style={styles.label}>Folder</Text>
+              <FolderPicker
+                folders={folders}
+                value={folderId}
+                onChange={moveToFolder}
+                disabled={movingFolder}
+              />
+            </View>
+          )}
 
           <Text style={[styles.heading, styles.titleBlock]}>Exercises</Text>
           {items.length === 0 && <Text style={styles.empty}>No exercises in this workout.</Text>}

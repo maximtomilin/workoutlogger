@@ -5,6 +5,7 @@ import { authRoutes, Tokens } from './auth.ts';
 import type { Db } from './db.ts';
 import { handleErrors } from './errors.ts';
 import { exerciseRoutes } from './routes/exercises.ts';
+import { folderRoutes } from './routes/folders.ts';
 import { friendRoutes } from './routes/friends.ts';
 import { sessionRoutes } from './routes/sessions.ts';
 import { syncRoutes } from './routes/sync.ts';
@@ -48,6 +49,7 @@ export async function buildApp({ db, jwtSecret, allowedOrigins, webFolder, logge
       const routes = userRoutes(api, db, tokens);
       exerciseRoutes(routes);
       workoutRoutes(routes);
+      folderRoutes(routes);
       sessionRoutes(routes);
       friendRoutes(routes);
       syncRoutes(routes);

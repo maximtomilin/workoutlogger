@@ -74,6 +74,14 @@ const MIGRATIONS = [
   );
   `,
   `alter table workouts add column color text;`,
+  `
+  create table workout_folders (
+    id text primary key not null,
+    name text not null,
+    created_at text
+  );
+  alter table workouts add column folder_id text;
+  `,
 ];
 
 export async function migrate(sql: Sql): Promise<void> {
