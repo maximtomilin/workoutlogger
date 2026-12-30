@@ -1,6 +1,6 @@
 import { getStore } from '../offline/account.android';
 import type { HistorySession } from '../offline/store';
-import { buildExport, type WorkoutExport } from './exportFormat';
+import { buildExport, MAX_EXPORTS, type WorkoutExport } from './exportFormat';
 
 export { formatAsText, type WorkoutExport } from './exportFormat';
 
@@ -24,6 +24,6 @@ export async function getLatestWorkoutExport(workoutId?: string): Promise<Workou
   return latest ? toExport(latest) : null;
 }
 
-export async function getWorkoutExports(limit = 100): Promise<WorkoutExport[]> {
+export async function getWorkoutExports(limit = MAX_EXPORTS): Promise<WorkoutExport[]> {
   return (await (await getStore()).getHistory(limit)).map(toExport);
 }

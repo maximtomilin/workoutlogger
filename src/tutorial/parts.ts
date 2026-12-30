@@ -61,12 +61,12 @@ export const TUTORIAL_PARTS = [
       {
         example: 'history',
         title: 'Look back in History',
-        text: 'Every finished workout is here. Tap one to see its sets, or to export it.',
+        text: 'Every finished workout is here. Tap one to see its sets and what got better, or to export it.',
       },
       {
         example: 'chart',
         title: 'See yourself get stronger',
-        text: 'Open Exercises and tap one to see its chart. Tap the line to read a session.',
+        text: 'Tap an exercise in Exercises or History to see its chart. Tap the line to read a session.',
       },
     ],
   },

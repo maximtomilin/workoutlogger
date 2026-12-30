@@ -1,5 +1,6 @@
 export type ExportedSet = { setNumber: number; reps: number; weightKg: number };
 export type ExportedExercise = {
+  id: string;
   name: string;
   muscle: string;
   sets: ExportedSet[];
@@ -36,6 +37,8 @@ export type RawSession = {
   logged_sets: RawSet[];
 };
 
+export const MAX_EXPORTS = 9999; // the most the server returns at once
+
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export function buildExport(session: RawSession): WorkoutExport {
@@ -49,6 +52,7 @@ export function buildExport(session: RawSession): WorkoutExport {
     let ex = byExercise.get(s.exercise_id);
     if (!ex) {
       ex = {
+        id: s.exercise_id,
         name: s.exercise?.name ?? 'Unknown exercise',
         muscle: s.exercise?.muscle_target ?? '',
         sets: [],

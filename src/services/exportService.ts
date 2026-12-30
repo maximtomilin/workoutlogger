@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import { buildExport, type RawSession, type WorkoutExport } from './exportFormat';
+import { buildExport, MAX_EXPORTS, type RawSession, type WorkoutExport } from './exportFormat';
 
 export { formatAsText, type WorkoutExport } from './exportFormat';
 
@@ -10,6 +10,6 @@ export async function getLatestWorkoutExport(workoutId?: string): Promise<Workou
 }
 
 // All completed sessions, newest first
-export async function getWorkoutExports(limit = 100): Promise<WorkoutExport[]> {
+export async function getWorkoutExports(limit = MAX_EXPORTS): Promise<WorkoutExport[]> {
   return (await api.get<RawSession[]>('/export', { limit })).map(buildExport);
 }
