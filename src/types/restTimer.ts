@@ -11,3 +11,18 @@ export function formatRestDuration(totalSeconds: number): string {
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
+
+export type RestNotification = {
+  sessionId: string;
+  exerciseKey: string; // the id of the exercise in the workout
+  setNumber: number;
+  exerciseName: string;
+  endsAt: number;
+};
+
+export type RestSet = Pick<RestNotification, 'exerciseKey' | 'setNumber'>;
+
+export const restNotificationText = (exerciseName: string) => ({
+  title: 'Rest done',
+  body: `Time for your next set of ${exerciseName}.`,
+});

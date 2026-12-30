@@ -30,3 +30,29 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(request))
   );
 });
+
+// Sent by the server when a rest timer ends, also while the app is closed
+self.addEventListener('push', (event) => {
+  const { title, body, url } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icons/icon-192.png',
+      tag: 'rest-timer', // replaces the previous one instead of piling up
+      renotify: true,
+      data: { url },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      // Prefer the window that has the workout open, and never reload one
+      const url = new URL(event.notification.data.url, self.location.origin).href;
+      const open = windows.find((client) => client.url === url) ?? windows[0];
+      return open ? open.focus() : self.clients.openWindow(url);
+    })
+  );
+});

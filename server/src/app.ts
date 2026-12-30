@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { authRoutes, Tokens } from './auth.ts';
 import type { Db } from './db.ts';
 import { handleErrors } from './errors.ts';
+import { restPushRoutes, type SendPush } from './restPush.ts';
 import { exerciseRoutes } from './routes/exercises.ts';
 import { friendRoutes } from './routes/friends.ts';
 import { sessionRoutes } from './routes/sessions.ts';
@@ -18,10 +19,11 @@ export type AppOptions = {
   allowedOrigins: string[]; // other web addresses that may call the API
   webFolder?: string;
   logger?: boolean;
+  sendPush?: SendPush; // replaced in tests
 };
 
 // The API under /api, and the web app everywhere else
-export async function buildApp({ db, jwtSecret, allowedOrigins, webFolder, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ db, jwtSecret, allowedOrigins, webFolder, logger = false, sendPush }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
     // The tunnel runs on this device and passes on the visitor's real address
@@ -44,6 +46,7 @@ export async function buildApp({ db, jwtSecret, allowedOrigins, webFolder, logge
         return { status: 'ok' };
       });
       authRoutes(api, db, tokens);
+      restPushRoutes(api, tokens, jwtSecret, sendPush);
 
       const routes = userRoutes(api, db, tokens);
       exerciseRoutes(routes);
