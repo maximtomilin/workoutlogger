@@ -276,7 +276,9 @@ export default function ReorderableList<T>({
       {items.map((item, index) => {
         const key = keyOf(item);
         const dragged = key === draggedKey;
-        const translateY = draggedKey === null ? 0 : dragged ? draggedY : shiftOf(key);
+        // Animated moves the native view behind React's back. An empty list differs from what React
+        // rendered during the drag, so React sends it and the row really returns to its place.
+        const transform = draggedKey === null ? [] : [{ translateY: dragged ? draggedY : shiftOf(key) }];
         const handle = (
           <KeepTouch>
             <DragHandle
@@ -305,7 +307,7 @@ export default function ReorderableList<T>({
               layouts.current.set(key, { y, height });
             }}
             style={[
-              { transform: [{ translateY }] },
+              { transform },
               dragged && { zIndex: 1, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)' },
               dragged && draggedStyle,
             ]}
