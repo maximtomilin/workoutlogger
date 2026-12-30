@@ -4,54 +4,27 @@ on:
     branches: [drag-touch-test]
 permissions:
   contents: read
+  actions: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [fix, both]
-    env:
-      EXPO_PUBLIC_API_URL: http://10.0.2.2:3000/api
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ matrix.code == 'main' && 'main' || matrix.code == 'touch' && 'f8b51f3cd12687d7452d9c6a9449922cc46571cc' || 'drag-touch-fix' }}
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: 17 }
-      - if: matrix.code == 'both'
-        run: git -c user.name=ci -c user.email=ci@example.com merge --no-edit origin/keyboard-fix
-      - run: npm ci
-      - run: |
-          npx expo prebuild --platform android --no-install
-          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
-          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
-      - uses: actions/upload-artifact@v7
-        with:
-          name: apk-${{ matrix.code }}
-          path: android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 3
   check:
-    needs: build
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        code: [fix, both]
-        still: [true, false]
-        round: [1, 2]
+        code: [main, fix, both]
+        still: [false]
+        round: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - uses: actions/download-artifact@v8
-        with: { name: "apk-${{ matrix.code }}", path: apk }
+        with:
+          name: apk-${{ matrix.code }}
+          path: apk
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.code == 'main' && '52674942215' || '52678675082' }}
       - run: npm ci
         working-directory: server
       - name: Start the API
@@ -71,4 +44,4 @@ jobs:
           arch: x86_64
           profile: pixel
           disable-animations: ${{ matrix.still }}
-          script: python3 .github/emulator/check.py apk/app-release.apk
+          script: python3 .github/emulator/start.py apk/app-release.apk
