@@ -19,14 +19,12 @@
     "bcryptjs": "^3.0.3",
     "fastify": "^5.12.10",
     "jose": "^6.3.1",
-    "pg": "^8.23.1",
-    "web-push": "^4.0.0"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
-    "@types/web-push": "^3.6.4",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

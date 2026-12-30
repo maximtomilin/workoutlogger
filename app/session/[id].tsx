@@ -291,7 +291,6 @@ export default function SessionScreen() {
       const parsedWeight = parseFloat(weightText.replace(',', '.'));
       const weight = Number.isNaN(parsedWeight) ? 0 : parsedWeight;
 
-      // Before waiting for anything: browsers only allow the question right after a tap
       if (restTimerEnabled) askForRestNotifications();
 
       const saved = await logSet({

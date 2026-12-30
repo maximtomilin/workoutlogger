@@ -6,7 +6,6 @@ Runs the web app and its API on your own machine, with your own Postgres databas
 - Every request runs as the signed-in user with row level security on, so Postgres itself keeps people's data apart.
 - Node.js runs the TypeScript files directly. There is no build step.
 - GitHub Actions builds the web app and puts the result on the `web-build` branch. `update.sh` downloads it into `server/web/`.
-- When a rest timer ends in the web app, the server sends the notification through the browser's push service, such as Apple's. The keys for it come from `JWT_SECRET`, so there is nothing to set up. Running timers are only kept in memory and are lost when the server restarts.
 
 ## Commands
 
