@@ -11,6 +11,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import KeepTouch from '@/components/KeepTouch';
 import LineIcon from '@/components/LineIcon';
 import { dropIndex, room, rowShift, type RowLayout } from '@/components/reorder';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -277,22 +278,24 @@ export default function ReorderableList<T>({
         const dragged = key === draggedKey;
         const translateY = draggedKey === null ? 0 : dragged ? draggedY : shiftOf(key);
         const handle = (
-          <DragHandle
-            label={`Move ${nameOf(item)}`}
-            disabled={disabled || (draggedKey !== null && !dragged)}
-            onStart={() => start(index)}
-            onDrag={(distance, pageY) => {
-              if (!drag.current) return;
-              drag.current.distance = distance;
-              drag.current.pageY = pageY;
-              update();
-            }}
-            onEnd={end}
-            onStep={(step) => {
-              const to = index + step;
-              if (!drag.current && to >= 0 && to < items.length) onMove(index, to);
-            }}
-          />
+          <KeepTouch>
+            <DragHandle
+              label={`Move ${nameOf(item)}`}
+              disabled={disabled || (draggedKey !== null && !dragged)}
+              onStart={() => start(index)}
+              onDrag={(distance, pageY) => {
+                if (!drag.current) return;
+                drag.current.distance = distance;
+                drag.current.pageY = pageY;
+                update();
+              }}
+              onEnd={end}
+              onStep={(step) => {
+                const to = index + step;
+                if (!drag.current && to >= 0 && to < items.length) onMove(index, to);
+              }}
+            />
+          </KeepTouch>
         );
         return (
           <Animated.View
