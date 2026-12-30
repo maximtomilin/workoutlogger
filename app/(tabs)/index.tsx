@@ -3,9 +3,12 @@ import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
+import EditFolderModal from '@/components/EditFolderModal';
+import FolderCard from '@/components/FolderCard';
 import { StyledButton } from '@/components/StyledButton';
 import WeekStrip, { startOfWeek } from '@/components/WeekStrip';
 import WorkoutCard from '@/components/WorkoutCard';
+import { getWorkoutFolders } from '@/services/workoutFolderService';
 import {
   getWorkoutsWithLastCompleted,
   type WorkoutWithLastCompleted,
@@ -16,7 +19,9 @@ import {
   startSession,
 } from '@/services/workoutSessionService';
 import { getMyStreak, type StreakSummary } from '@/services/streakService';
-import type { WorkoutSession } from '@/types';
+import { useSettingsStore } from '@/state/useSettingsStore';
+import type { WorkoutFolder, WorkoutSession } from '@/types';
+import { groupWorkouts, type WorkoutGroup } from '@/types/groupWorkouts';
 import { useSyncStatus } from '@/offline/syncStatus';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
@@ -31,6 +36,10 @@ export default function HomeScreen() {
   const tabBarSpace = useTabBarSpace();
   const { dataVersion, unsyncedWorkouts, syncError } = useSyncStatus();
   const [workouts, setWorkouts] = useState<WorkoutWithLastCompleted[]>([]);
+  const [folders, setFolders] = useState<WorkoutFolder[]>([]);
+  const [editingFolder, setEditingFolder] = useState<WorkoutFolder | 'new' | null>(null);
+  const [folderChanges, setFolderChanges] = useState(0);
+  const { closedFolders, toggleFolder } = useSettingsStore();
   const [thisWeek, setThisWeek] = useState<WorkoutSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,14 +48,20 @@ export default function HomeScreen() {
   const [streak, setStreak] = useState<StreakSummary | null>(null);
   const [streakError, setStreakError] = useState<string | null>(null);
 
-  // Reload every time the screen comes into focus (e.g. after saving a workout) or a sync finishes
+  // Reload every time the screen comes into focus (e.g. after saving a workout), a sync finishes
+  // or a folder changes
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getWorkoutsWithLastCompleted(), getSessionsCompletedSince(startOfWeek())])
-        .then(([allWorkouts, sessions]) => {
+      Promise.all([
+        getWorkoutsWithLastCompleted(),
+        getWorkoutFolders(),
+        getSessionsCompletedSince(startOfWeek()),
+      ])
+        .then(([allWorkouts, allFolders, sessions]) => {
           if (!active) return;
           setWorkouts(allWorkouts);
+          setFolders(allFolders);
           setThisWeek(sessions);
           setError(null);
         })
@@ -70,7 +85,7 @@ export default function HomeScreen() {
       return () => {
         active = false;
       };
-    }, [dataVersion])
+    }, [dataVersion, folderChanges])
   );
 
   // Resume an unfinished session for this workout, otherwise start a new one
@@ -137,12 +152,71 @@ export default function HomeScreen() {
     </View>
   );
 
+  // A temporary workout in progress comes first, then the folders, then the other workouts
+  const { groups, loose } = groupWorkouts(workouts, folders);
+  const rows: (WorkoutGroup<WorkoutWithLastCompleted> | WorkoutWithLastCompleted)[] = [
+    ...loose.filter((w) => w.is_temporary),
+    ...groups,
+    ...loose.filter((w) => !w.is_temporary),
+  ];
+
+  const renderWorkout = (item: WorkoutWithLastCompleted) => (
+    <WorkoutCard
+      key={item.id}
+      name={item.name}
+      color={getWorkoutColor(item.color, item.id).fill}
+      note={
+        item.is_temporary
+          ? 'Temporary workout in progress'
+          : item.last_completed
+            ? `Last done ${new Date(item.last_completed).toLocaleDateString(undefined, {
+                day: 'numeric',
+                month: 'short',
+              })}`
+            : 'Never done'
+      }
+      exerciseCount={item.exercise_count}
+      setCount={item.set_count}
+      onEdit={
+        item.is_temporary
+          ? undefined
+          : () => router.push({ pathname: '/workout/[id]', params: { id: item.id } })
+      }
+      action={{
+        label: item.has_active_session ? 'Continue' : 'Begin',
+        onPress: () => begin(item.id, item.name),
+        isLoading: startingId === item.id,
+        disabled: startingId !== null,
+      }}
+    />
+  );
+
+  const renderFolder = ({ folder, workouts: inside }: WorkoutGroup<WorkoutWithLastCompleted>) => (
+    <FolderCard
+      name={folder.name}
+      note={
+        plural(inside.length, 'workout') +
+        (inside.some((w) => w.has_active_session) ? ', one in progress' : '')
+      }
+      colors={inside.map((w) => getWorkoutColor(w.color, w.id).fill)}
+      open={!closedFolders.includes(folder.id)}
+      onToggle={() => toggleFolder(folder.id)}
+      onEdit={() => setEditingFolder(folder)}
+    >
+      {inside.length > 0 ? (
+        inside.map(renderWorkout)
+      ) : (
+        <Text style={styles.empty}>This folder is empty. Tap the pencil to add workouts.</Text>
+      )}
+    </FolderCard>
+  );
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <FlatList
-        data={workouts}
-        keyExtractor={(item) => item.id}
-        extraData={startingId}
+        data={rows}
+        keyExtractor={(row) => ('folder' in row ? row.folder.id : row.id)}
+        extraData={[startingId, closedFolders]}
         contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
         ListHeaderComponent={header}
         ListEmptyComponent={
@@ -152,35 +226,23 @@ export default function HomeScreen() {
             <Text style={styles.empty}>No workouts yet. Create your first one!</Text>
           )
         }
-        renderItem={({ item }) => (
-          <WorkoutCard
-            name={item.name}
-            color={getWorkoutColor(item.color, item.id).fill}
-            note={
-              item.is_temporary
-                ? 'Temporary workout in progress'
-                : item.last_completed
-                  ? `Last done ${new Date(item.last_completed).toLocaleDateString(undefined, {
-                      day: 'numeric',
-                      month: 'short',
-                    })}`
-                  : 'Never done'
-            }
-            exerciseCount={item.exercise_count}
-            setCount={item.set_count}
-            onEdit={
-              item.is_temporary
-                ? undefined
-                : () => router.push({ pathname: '/workout/[id]', params: { id: item.id } })
-            }
-            action={{
-              label: item.has_active_session ? 'Continue' : 'Begin',
-              onPress: () => begin(item.id, item.name),
-              isLoading: startingId === item.id,
-              disabled: startingId !== null,
-            }}
-          />
-        )}
+        ListFooterComponent={
+          rows.length > 0 ? (
+            <StyledButton
+              label="New folder"
+              variant="secondary"
+              onPress={() => setEditingFolder('new')}
+            />
+          ) : undefined
+        }
+        renderItem={({ item }) => ('folder' in item ? renderFolder(item) : renderWorkout(item))}
+      />
+      <EditFolderModal
+        target={editingFolder}
+        workouts={workouts.filter((w) => !w.is_temporary)}
+        folders={folders}
+        onClose={() => setEditingFolder(null)}
+        onChanged={() => setFolderChanges((n) => n + 1)}
       />
     </SafeAreaView>
   );

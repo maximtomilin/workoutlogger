@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthNavigator } from '@/components/AuthNavigator';
+import '@/services/restNotificationService'; // from the start, so they also show while the app is open
 import { useSettingsStore } from '@/state/useSettingsStore';
 import { useAppFonts } from '@/theme/useAppFonts';
 

@@ -1,5 +1,7 @@
-// The names are stored in workouts.color. White text is readable on every `fill`;
-// `onDark` is the lighter shade for thin lines on a dark card.
+import { lineOn, parseHex } from './colorMath';
+
+// workouts.color holds one of these names, or a custom color as "#rrggbb". White text
+// is readable on every `fill` here; `onDark` is the lighter shade for thin lines on a dark card.
 export const WORKOUT_COLORS = [
   { name: 'blue', label: 'Blue', fill: '#3457E0', onDark: '#7C97FF' },
   { name: 'green', label: 'Green', fill: '#0E7C56', onDark: '#3DBB8A' },
@@ -11,16 +13,32 @@ export const WORKOUT_COLORS = [
   { name: 'slate', label: 'Slate', fill: '#545C6B', onDark: '#A3ACBC' },
 ] as const;
 
-export type WorkoutColor = (typeof WORKOUT_COLORS)[number];
-export type WorkoutColorName = WorkoutColor['name'];
+export type WorkoutColorName = (typeof WORKOUT_COLORS)[number]['name'];
+export type WorkoutColor = {
+  name: string; // as stored in workouts.color
+  fill: string; // use textOn(fill) for what goes on top
+  onLight: string; // for thin lines on a light card
+  onDark: string;
+};
+
+const LIGHT_CARD = '#FFFFFF';
+const DARK_CARD = '#2A2B2F';
+
+const PRESETS: WorkoutColor[] = WORKOUT_COLORS.map((color) => ({ ...color, onLight: color.fill }));
+
+export const isCustomColor = (name: string): boolean =>
+  name.startsWith('#') && parseHex(name) !== null;
 
 // Without a picked color, the seed (a workout id or name) always gives the same one
 export function getWorkoutColor(name: string | null | undefined, seed: string): WorkoutColor {
-  const picked = WORKOUT_COLORS.find((color) => color.name === name);
+  if (name && isCustomColor(name)) {
+    return { name, fill: name, onLight: lineOn(name, LIGHT_CARD), onDark: lineOn(name, DARK_CARD) };
+  }
+  const picked = PRESETS.find((color) => color.name === name);
   if (picked) return picked;
   let hash = 0;
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) % 100_003;
-  return WORKOUT_COLORS[hash % WORKOUT_COLORS.length];
+  return PRESETS[hash % PRESETS.length];
 }
 
 // The color the fewest workouts use, so a new workout stands out from the others

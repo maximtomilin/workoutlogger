@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import LineIcon from '@/components/LineIcon';
+import { textOn } from '@/theme/colorMath';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -40,7 +41,7 @@ export default function WeekStrip({ workouts, scheduledDays }: Props) {
                 done && { borderWidth: 0, backgroundColor: done.color },
               ]}
             >
-              {done && <LineIcon name="check" color="#FFFFFF" size={18} strokeWidth={2} />}
+              {done && <LineIcon name="check" color={textOn(done.color)} size={18} strokeWidth={2} />}
             </View>
             <Text style={[styles.name, index === today && { fontFamily: font.semibold, color: theme.text }]}>
               {day}

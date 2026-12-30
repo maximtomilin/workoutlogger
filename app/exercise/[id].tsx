@@ -54,7 +54,7 @@ export default function ExerciseProgressScreen() {
 
   // The color of the workout this exercise is in, like on the exercises tab
   const color = workout && getWorkoutColor(workout.color, workout.workout_id);
-  const lineColor = color ? (theme.dark ? color.onDark : color.fill) : theme.text;
+  const lineColor = color ? (theme.dark ? color.onDark : color.onLight) : theme.text;
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>

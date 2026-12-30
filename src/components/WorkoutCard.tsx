@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 import IconButton from '@/components/IconButton';
 import { StyledButton } from '@/components/StyledButton';
+import { textOn } from '@/theme/colorMath';
 import { font, useAppStyles } from '@/theme/useAppTheme';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -26,29 +27,39 @@ export default function WorkoutCard({
   action,
 }: Props) {
   const styles = useAppStyles(makeStyles);
+  const text = textOn(color);
+  const light = text !== '#FFFFFF';
 
   return (
     <View style={[styles.card, { backgroundColor: color }]}>
       <View style={styles.top}>
         <View style={styles.fill}>
-          <Text style={styles.name}>{name}</Text>
-          <Text style={styles.note}>{note}</Text>
+          <Text style={[styles.name, { color: text }]}>{name}</Text>
+          <Text style={[styles.note, { color: text }]}>{note}</Text>
         </View>
         {onEdit && (
           <IconButton
             icon="edit"
             label={`Edit ${name}`}
-            color="#FFFFFF"
+            color={text}
             style={styles.editButton}
             onPress={onEdit}
           />
         )}
       </View>
       <View style={styles.bottom}>
-        <Text style={[styles.note, styles.fill]}>
+        <Text style={[styles.note, styles.fill, { color: text }]}>
           {plural(exerciseCount, 'exercise')}, {plural(setCount, 'set')}
         </Text>
-        {action && <StyledButton variant="onColor" style={styles.action} {...action} />}
+        {action && (
+          // A white button would disappear on a light color
+          <StyledButton
+            variant="onColor"
+            color={light ? text : undefined}
+            style={styles.action}
+            {...action}
+          />
+        )}
       </View>
     </View>
   );
@@ -64,9 +75,8 @@ const makeStyles = () => ({
     fontSize: 26,
     lineHeight: 34,
     letterSpacing: -0.4,
-    color: '#FFFFFF',
   },
-  note: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: '#FFFFFF' },
+  note: { fontFamily: font.regular, fontSize: 13, lineHeight: 20 },
   editButton: { marginTop: -6, marginRight: -10 },
   action: { minWidth: 104 },
 });

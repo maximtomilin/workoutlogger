@@ -4,19 +4,23 @@ import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
+import FolderPicker from '@/components/FolderPicker';
 import IconButton from '@/components/IconButton';
 import KeyboardScrollView from '@/components/KeyboardScrollView';
+import ReorderableList, { useDragScroll } from '@/components/ReorderableList';
+import { moveItem } from '@/components/reorder';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
 import { addExerciseToWorkout } from '@/services/workoutExerciseService';
+import { getWorkoutFolders } from '@/services/workoutFolderService';
 import { createWorkout, deleteWorkout, getWorkouts } from '@/services/workoutService';
 import { deleteSession, startSession } from '@/services/workoutSessionService';
 import { parseRepRange } from '@/types/repRange';
 import { parseRestDuration } from '@/types/restTimer';
-import { DEFAULT_TARGET_SETS, type Exercise } from '@/types';
+import { DEFAULT_TARGET_SETS, type Exercise, type WorkoutFolder } from '@/types';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
-import { suggestWorkoutColor, type WorkoutColorName } from '@/theme/workoutColors';
+import { suggestWorkoutColor } from '@/theme/workoutColors';
 
 type SelectedExercise = {
   exercise: Exercise;
@@ -30,15 +34,18 @@ export default function NewWorkoutScreen() {
   const styles = useAppStyles(makeStyles);
   const router = useRouter();
   const [name, setName] = useState('');
-  const [pickedColor, setPickedColor] = useState<WorkoutColorName | null>(null);
-  const [suggestedColor, setSuggestedColor] = useState(suggestWorkoutColor([]));
+  const [pickedColor, setPickedColor] = useState<string | null>(null);
+  const [suggestedColor, setSuggestedColor] = useState<string>(suggestWorkoutColor([]));
   const color = pickedColor ?? suggestedColor;
+  const [folders, setFolders] = useState<WorkoutFolder[]>([]);
+  const [folderId, setFolderId] = useState<string | null>(null);
   const [selected, setSelected] = useState<SelectedExercise[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [temporary, setTemporary] = useState(false);
   const [restTimerEnabled, setRestTimerEnabled] = useState(false);
   const [restTimerInput, setRestTimerInput] = useState('01:00');
+  const { scroll, scrollProps } = useDragScroll();
   const [error, setError] = useState<string | null>(null);
 
   // Start with a color the other workouts don't have yet
@@ -46,6 +53,9 @@ export default function NewWorkoutScreen() {
     getWorkouts()
       .then((workouts) => setSuggestedColor(suggestWorkoutColor(workouts.map((w) => w.color))))
       .catch((e: unknown) => console.warn('Could not suggest a color', e));
+    getWorkoutFolders()
+      .then(setFolders)
+      .catch((e: unknown) => console.warn('Could not load the folders', e));
   }, []);
 
   function addExercise(exercise: Exercise) {
@@ -102,6 +112,7 @@ export default function NewWorkoutScreen() {
         name: name.trim(),
         color,
         is_temporary: temporary,
+        ...(folderId !== null && !temporary ? { folder_id: folderId } : {}),
         rest_timer_enabled: restTimerEnabled,
         ...(restTimerSeconds !== null ? { rest_timer_seconds: restTimerSeconds } : {}),
       });
@@ -160,7 +171,7 @@ export default function NewWorkoutScreen() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <Stack.Screen options={{ headerShown: true, title: 'New workout' }} />
 
-      <KeyboardScrollView contentContainerStyle={styles.content}>
+      <KeyboardScrollView {...scrollProps} contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <Text style={styles.label}>Name</Text>
           <TextInput
@@ -175,6 +186,13 @@ export default function NewWorkoutScreen() {
           <ColorPicker value={color} onChange={setPickedColor} />
         </View>
 
+        {folders.length > 0 && !temporary && (
+          <View style={styles.card}>
+            <Text style={styles.label}>Folder</Text>
+            <FolderPicker folders={folders} value={folderId} onChange={setFolderId} />
+          </View>
+        )}
+
         <View style={styles.titleBlock}>
           <Text style={styles.heading}>Exercises</Text>
           <Text style={styles.note}>
@@ -182,52 +200,65 @@ export default function NewWorkoutScreen() {
             going up in weight next time.
           </Text>
         </View>
-        {selected.map(({ exercise, targetSets, repMin, repMax }) => (
-          <View key={exercise.id} style={styles.card}>
-            <View style={styles.row}>
-              <View style={styles.fill}>
-                <Text style={styles.itemTitle}>{exercise.name}</Text>
-                <Text style={styles.note}>{exercise.muscle_target}</Text>
-              </View>
-              <IconButton
-                icon="close"
-                label={`Remove ${exercise.name}`}
-                onPress={() => removeExercise(exercise.id)}
-              />
-            </View>
+        {selected.length > 0 && (
+          <ReorderableList
+            items={selected}
+            keyOf={(s) => s.exercise.id}
+            nameOf={(s) => s.exercise.name}
+            onMove={(from, to) => setSelected((prev) => moveItem(prev, from, to))}
+            scroll={scroll}
+            disabled={saving}
+            style={styles.exercises}
+            draggedStyle={styles.dragged}
+            renderItem={({ exercise, targetSets, repMin, repMax }, _index, handle) => (
+              <View style={styles.card}>
+                <View style={styles.row}>
+                  <View style={styles.handle}>{handle}</View>
+                  <View style={styles.fill}>
+                    <Text style={styles.itemTitle}>{exercise.name}</Text>
+                    <Text style={styles.note}>{exercise.muscle_target}</Text>
+                  </View>
+                  <IconButton
+                    icon="close"
+                    label={`Remove ${exercise.name}`}
+                    onPress={() => removeExercise(exercise.id)}
+                  />
+                </View>
 
-            <View style={styles.fields}>
-              <TextInput
-                style={styles.smallInput}
-                keyboardType="number-pad"
-                value={targetSets}
-                onChangeText={(t) => updateField(exercise.id, { targetSets: t })}
-                accessibilityLabel="Sets"
-              />
-              <Text style={styles.note}>sets</Text>
-              <TextInput
-                {...placeholders}
-                style={styles.smallInput}
-                keyboardType="number-pad"
-                placeholder="8"
-                value={repMin}
-                onChangeText={(t) => updateField(exercise.id, { repMin: t })}
-                accessibilityLabel="Lowest number of reps"
-              />
-              <Text style={styles.note}>to</Text>
-              <TextInput
-                {...placeholders}
-                style={styles.smallInput}
-                keyboardType="number-pad"
-                placeholder="12"
-                value={repMax}
-                onChangeText={(t) => updateField(exercise.id, { repMax: t })}
-                accessibilityLabel="Highest number of reps"
-              />
-              <Text style={styles.note}>reps</Text>
-            </View>
-          </View>
-        ))}
+                <View style={styles.fields}>
+                  <TextInput
+                    style={styles.smallInput}
+                    keyboardType="number-pad"
+                    value={targetSets}
+                    onChangeText={(t) => updateField(exercise.id, { targetSets: t })}
+                    accessibilityLabel="Sets"
+                  />
+                  <Text style={styles.note}>sets</Text>
+                  <TextInput
+                    {...placeholders}
+                    style={styles.smallInput}
+                    keyboardType="number-pad"
+                    placeholder="8"
+                    value={repMin}
+                    onChangeText={(t) => updateField(exercise.id, { repMin: t })}
+                    accessibilityLabel="Lowest number of reps"
+                  />
+                  <Text style={styles.note}>to</Text>
+                  <TextInput
+                    {...placeholders}
+                    style={styles.smallInput}
+                    keyboardType="number-pad"
+                    placeholder="12"
+                    value={repMax}
+                    onChangeText={(t) => updateField(exercise.id, { repMax: t })}
+                    accessibilityLabel="Highest number of reps"
+                  />
+                  <Text style={styles.note}>reps</Text>
+                </View>
+              </View>
+            )}
+          />
+        )}
         <StyledButton label="Add exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
 
         <View style={styles.card}>
@@ -290,6 +321,9 @@ const makeStyles = (theme: AppTheme) => {
   return {
     ...shared,
     card: { ...shared.card, gap: 12 },
+    exercises: { gap: 16 },
+    dragged: { borderRadius: 24 },
+    handle: { marginLeft: -12, marginRight: -10 },
     fields: {
       flexDirection: 'row' as const,
       flexWrap: 'wrap' as const,

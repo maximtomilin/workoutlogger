@@ -25,15 +25,23 @@ export type Workout = {
   rest_timer_enabled?: boolean;
   rest_timer_seconds?: number;
   color?: string | null;
+  folder_id?: string | null;
 };
 export type NewWorkout = {
   name: string;
   color?: string | null;
+  folder_id?: string | null;
   is_temporary?: boolean;
   rest_timer_enabled?: boolean;
   rest_timer_seconds?: number;
 };
  
+export type WorkoutFolder = {
+  id: string;
+  name: string;
+  created_at: string;
+};
+
 // Planned sets for an exercise that was saved without a number
 export const DEFAULT_TARGET_SETS = 3;
 

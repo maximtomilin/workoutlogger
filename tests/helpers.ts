@@ -69,7 +69,7 @@ export function remoteFor(pg: PGlite, userId = USER): Remote {
     },
     async fetchSnapshot() {
       const tables = [
-        'exercises', 'workouts', 'workout_exercises', 'workout_exercise_originals',
+        'exercises', 'workout_folders', 'workouts', 'workout_exercises', 'workout_exercise_originals',
         'workout_sessions', 'logged_sets', 'session_exercise_swaps',
       ];
       const snapshot: Record<string, unknown> = {};

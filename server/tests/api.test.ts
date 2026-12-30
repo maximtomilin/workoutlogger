@@ -89,7 +89,30 @@ describe('workouts', () => {
     expect(await me.ok('GET', '/workout-exercises')).toEqual([
       { exercise_id: bench.id, workout_id: workout.id, color: 'blue' },
     ]);
+    expect((await me.ok('PATCH', `/workouts/${workout.id}`, { color: '#ffe100' })).color).toBe('#ffe100');
     expect((await me.ok('PATCH', `/workouts/${workout.id}`, { name: 'Pull', color: null })).name).toBe('Pull');
+  });
+
+  it('puts the exercises of a workout in another order', async () => {
+    const { workout, items, dips } = await createPlan(me);
+    items.push(await me.ok('POST', `/workouts/${workout.id}/exercises`, { exercise_id: dips.id, position: 7 }));
+    const [bench, fly, last] = items.map((i) => i.id);
+    const order = (ids: string[]) => me.call('PUT', `/workouts/${workout.id}/exercise-order`, { ids });
+    const saved = async () => (await me.ok('GET', `/workouts/${workout.id}/exercises`)).map((i: any) => i.id);
+
+    const { body } = await order([last, bench, fly]);
+    expect(body).toMatchObject([
+      { id: last, position: 0 }, { id: bench, position: 1, target_sets: 4 }, { id: fly, position: 2 },
+    ]);
+    expect(await saved()).toEqual([last, bench, fly]);
+
+    // A list that doesn't match the workout changes nothing
+    for (const ids of [[bench, fly], [bench, fly, fly], [bench, fly, last, randomUUID()], []]) {
+      expect((await order(ids)).status).toBe(409);
+    }
+    expect((await other.call('PUT', `/workouts/${workout.id}/exercise-order`, { ids: [bench, fly, last] })).status).toBe(404);
+    expect(await saved()).toEqual([last, bench, fly]);
+    await me.ok('POST', `/workouts/${workout.id}/exercises`, { exercise_id: dips.id, position: 3 });
   });
 
   it('keeps a swap for the plan when the workout is finished', async () => {
@@ -112,6 +135,45 @@ describe('workouts', () => {
     expect(await me.ok('GET', '/workouts')).toHaveLength(1);
     await me.ok('POST', `/sessions/${session.id}/cancel`);
     expect((await me.call('GET', `/workouts/${workout.id}`)).status).toBe(404);
+  });
+});
+
+describe('folders', () => {
+  const folderOf = async (id: string) => (await me.ok('GET', `/workouts/${id}`)).folder_id;
+
+  it('group workouts, and a workout moves when it is put in another one', async () => {
+    const [push, pull, upper] = await Promise.all(
+      ['Push', 'Pull', 'Upper'].map((name) => me.ok('POST', '/workouts', { name }))
+    );
+    const split = await me.ok('POST', '/workout-folders', { name: 'Push pull', workout_ids: [push.id, pull.id] });
+    const halves = await me.ok('POST', '/workout-folders', { name: 'Halves', workout_ids: [upper.id, pull.id] });
+    expect((await me.ok('GET', '/workout-folders')).map((f: { name: string }) => f.name)).toEqual(['Halves', 'Push pull']);
+    expect([await folderOf(push.id), await folderOf(pull.id)]).toEqual([split.id, halves.id]);
+
+    await me.ok('PUT', `/workout-folders/${split.id}`, { name: 'PPL', workout_ids: [pull.id] });
+    expect([await folderOf(push.id), await folderOf(pull.id)]).toEqual([null, split.id]);
+    await me.ok('PATCH', `/workouts/${push.id}`, { folder_id: split.id });
+    expect((await me.ok('GET', '/workouts')).filter((w: any) => w.folder_id === split.id)).toHaveLength(2);
+
+    await me.ok('DELETE', `/workout-folders/${split.id}`);
+    expect(await folderOf(push.id)).toBeNull();
+    expect((await me.ok('GET', '/sync/snapshot')).workout_folders).toMatchObject([{ name: 'Halves' }]);
+  });
+
+  it("can't reach another user's folder or workouts", async () => {
+    const mine = await me.ok('POST', '/workouts', { name: 'Push' });
+    const theirs = await other.ok('POST', '/workouts', { name: 'Theirs' });
+    const folder = await me.ok('POST', '/workout-folders', { name: 'Split', workout_ids: [mine.id, theirs.id] });
+    expect((await other.ok('GET', `/workouts/${theirs.id}`)).folder_id).toBeNull();
+    expect(await other.ok('GET', '/workout-folders')).toEqual([]);
+
+    const url = `/workout-folders/${folder.id}`;
+    expect((await other.call('PATCH', `/workouts/${theirs.id}`, { folder_id: folder.id })).status).toBe(409);
+    expect((await other.call('PUT', url, { name: 'x', workout_ids: [theirs.id] })).status).toBe(404);
+    await other.ok('DELETE', url);
+    expect(await me.ok('GET', '/workout-folders')).toMatchObject([{ name: 'Split' }]);
+    expect(await folderOf(mine.id)).toBe(folder.id);
+    expect((await me.call('PUT', url, { name: ' ', workout_ids: [] })).status).toBe(400);
   });
 });
 

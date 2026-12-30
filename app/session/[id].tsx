@@ -19,6 +19,11 @@ import {
   getWorkoutExercises,
   stageSessionExerciseSwap,
 } from '@/services/workoutExerciseService';
+import {
+  askForRestNotifications,
+  cancelRestNotifications,
+  scheduleRestNotification,
+} from '@/services/restNotificationService';
 import { getWorkout } from '@/services/workoutService';
 import { formatRestDuration } from '@/types/restTimer';
 import {
@@ -34,6 +39,7 @@ import {
 } from '@/types';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { textOn } from '@/theme/colorMath';
 import { getWorkoutColor, type WorkoutColor } from '@/theme/workoutColors';
 
 type SavedValues = { reps: string; weight: string };
@@ -258,6 +264,7 @@ export default function SessionScreen() {
   async function toggleSet(
     exerciseId: string,
     exerciseKey: string,
+    exerciseName: string,
     row: SetState,
     prev: LoggedSet | undefined
   ) {
@@ -266,6 +273,7 @@ export default function SessionScreen() {
       if (row.loggedId) {
         await deleteSet(row.loggedId);
         patchRow(exerciseId, row.key, { loggedId: null, saved: null });
+        cancelRestNotifications(id, { exerciseKey, setNumber: row.setNumber });
         setRestTimers((current) => {
           if (current[exerciseKey]?.setNumber !== row.setNumber) return current;
           const next = { ...current };
@@ -285,6 +293,8 @@ export default function SessionScreen() {
       const parsedWeight = parseFloat(weightText.replace(',', '.'));
       const weight = Number.isNaN(parsedWeight) ? 0 : parsedWeight;
 
+      if (restTimerEnabled) askForRestNotifications();
+
       const saved = await logSet({
         session_id: id,
         exercise_id: exerciseId,
@@ -300,14 +310,11 @@ export default function SessionScreen() {
         saved: { reps: String(reps), weight: String(weight) },
       });
       if (restTimerEnabled) {
+        const endsAt = Date.now() + restTimerSeconds * 1000;
+        const { setNumber } = row;
         setTimerNow(Date.now());
-        setRestTimers((current) => ({
-          ...current,
-          [exerciseKey]: {
-            endsAt: Date.now() + restTimerSeconds * 1000,
-            setNumber: row.setNumber,
-          },
-        }));
+        setRestTimers((current) => ({ ...current, [exerciseKey]: { endsAt, setNumber } }));
+        scheduleRestNotification({ sessionId: id, exerciseKey, setNumber, exerciseName, endsAt });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save set.');
@@ -378,6 +385,7 @@ export default function SessionScreen() {
     setError(null);
     try {
       await completeSession(id);
+      cancelRestNotifications(id);
       router.replace('/');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not finish workout.');
@@ -390,6 +398,7 @@ export default function SessionScreen() {
     setError(null);
     try {
       await cancelActiveSession(id);
+      cancelRestNotifications(id);
       router.replace('/');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not cancel workout.');
@@ -412,7 +421,7 @@ export default function SessionScreen() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         right={
           totalSets > 0 && (
-            <Text style={styles.headerCount}>
+            <Text style={[styles.headerCount, { color: textOn(accent) }]}>
               {doneSets} of {totalSets} sets
             </Text>
           )
@@ -474,7 +483,7 @@ export default function SessionScreen() {
                           { backgroundColor: restRemaining > 0 ? accent : theme.field },
                         ]}
                       >
-                        <Text style={[styles.restText, restRemaining === 0 && { color: theme.text }]}>
+                        <Text style={[styles.restText, { color: restRemaining > 0 ? textOn(accent) : theme.text }]}>
                           {restRemaining > 0 ? `Rest ${formatRestDuration(restRemaining)}` : 'Rest done'}
                         </Text>
                       </View>
@@ -513,7 +522,7 @@ export default function SessionScreen() {
                         lastReps={prev && String(prev.reps)}
                         done={row.loggedId !== null}
                         color={accent}
-                        onToggle={() => toggleSet(item.exercise_id, item.id, row, prev)}
+                        onToggle={() => toggleSet(item.exercise_id, item.id, item.exercise.name, row, prev)}
                         onChange={(changes) => patchRow(item.exercise_id, row.key, changes)}
                         onBlur={() => saveEdit(item.exercise_id, row)}
                         onRemove={() => removeRow(item.exercise_id, row.key)}
@@ -610,7 +619,7 @@ const makeStyles = (theme: AppTheme) => {
     ...shared,
     page: { flex: 1, backgroundColor: theme.background },
     card: { ...shared.card, padding: 18, gap: 10 },
-    headerCount: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: '#FFFFFF' },
+    headerCount: { fontFamily: font.regular, fontSize: 13, lineHeight: 20 },
     errorBar: { ...shared.error, textAlign: 'center' as const, padding: 12, paddingBottom: 0 },
     progress: { padding: 12, borderRadius: 14, overflow: 'hidden' as const, backgroundColor: theme.field },
     rest: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 12 },
@@ -618,7 +627,6 @@ const makeStyles = (theme: AppTheme) => {
       fontFamily: font.semibold,
       fontSize: 13,
       lineHeight: 20,
-      color: '#FFFFFF',
       fontVariant: ['tabular-nums' as const],
     },
     swap: { minHeight: 40, paddingHorizontal: 16 },

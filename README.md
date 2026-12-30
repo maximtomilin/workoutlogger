@@ -6,9 +6,10 @@ A mobile-first workout logging app built with Expo, React Native, and TypeScript
 
 - Create workouts with a name, exercises, target sets, and optional rep ranges.
 - Start a temporary workout that keeps exercise progress and history but deletes its workout plan when finished or canceled.
+- Group workouts into folders, such as one per training split.
 - Edit workouts and manage the exercises in each plan.
 - Start or resume a workout session and log reps and weight for each set.
-- Optionally configure a per-workout rest timer that starts after each logged set.
+- Optionally configure a per-workout rest timer that starts after each logged set, and get a notification when it ends in the Android app.
 - Browse saved exercises and view progress charts.
 - Review completed workouts, including duration and training volume.
 - Export workout history as a text file.
@@ -59,7 +60,7 @@ iOS users install the web app (PWA), which needs a connection. The Android app i
 
 - Files ending in `.android.ts` replace the file of the same name in the Android build. The web build never includes them.
 - `src/offline/` holds the phone database and the sync. Each workout is sent to the server as a whole, which is safe to do twice.
-- Creating or editing saved workouts and exercises, friends and settings still need a connection on Android.
+- Creating or editing saved workouts, folders and exercises, friends and settings still need a connection on Android.
 
 Every push to `main` builds an APK you can install directly and publishes it as a release. It uses the API address in `.github/workflows/android-apk.yml`.
 
@@ -68,6 +69,12 @@ To build one with Expo instead, create `EXPO_PUBLIC_API_URL` in the `preview` en
 ```sh
 npx eas-cli build --platform android --profile preview
 ```
+
+## Rest timer notifications
+
+Only the Android app sends these. It asks for permission the first time a set starts a rest timer. The phone schedules the notification itself, so it works without a connection. It counts as an alarm clock, because phones may delay other notifications while the screen is off.
+
+`USE_EXACT_ALARM` in `app.json` lets the app do this without an extra permission screen. Google Play only allows it for alarm, timer and calendar apps, so check that before publishing there.
 
 ## Available commands
 

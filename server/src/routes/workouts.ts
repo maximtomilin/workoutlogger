@@ -1,4 +1,4 @@
-import { found } from '../errors.ts';
+import { ApiError, found } from '../errors.ts';
 import {
   type AddRoute,
   changes,
@@ -6,6 +6,7 @@ import {
   integer,
   nullableInteger,
   nullableText,
+  nullableUuid,
   object,
   text,
   updateById,
@@ -15,6 +16,7 @@ import {
 const workoutFields = {
   name: text,
   color: nullableText,
+  folder_id: nullableUuid,
   is_temporary: { type: 'boolean' },
   rest_timer_enabled: { type: 'boolean' },
   rest_timer_seconds: integer,
@@ -102,6 +104,39 @@ export function workoutRoutes(route: AddRoute): void {
         'update public.workout_exercises set rep_min = $2, rep_max = $3 where workout_id = $1 returning *',
         [params.id, body.enabled ? 6 : null, body.enabled ? 10 : null]
       )
+  );
+
+  // Puts the exercises in the order of the ids, which must be all of them
+  route(
+    'PUT',
+    '/workouts/:id/exercise-order',
+    { body: object({ ids: { type: 'array', items: uuid, maxItems: 500 } }, ['ids']) },
+    async (tx, { params, body }) => {
+      // The lock keeps exercises from being added or moved at the same time
+      found(await tx.first('select id from public.workouts where id = $1 for update', [params.id]), 'workout');
+      const items = await tx.rows('select id, position from public.workout_exercises where workout_id = $1', [
+        params.id,
+      ]);
+      const ids = new Set(body.ids.map((id: string) => id.toLowerCase()));
+      if (body.ids.length !== items.length || !items.every(({ id }) => ids.has(id))) {
+        throw new ApiError(409, 'This workout was changed somewhere else. Open it again and retry.');
+      }
+
+      // Two exercises can't share a position, not even halfway, so they first move out of the way
+      const free = Math.max(-1, ...items.map(({ position }) => Number(position))) + 1;
+      const place = (start: number) =>
+        tx.rows(
+          `update public.workout_exercises we
+           set position = $3::integer + o.place::integer - 1
+           from unnest($2::uuid[]) with ordinality as o (id, place)
+           where we.id = o.id and we.workout_id = $1
+           returning we.*`,
+          [params.id, body.ids, start]
+        );
+      await place(free);
+      const moved = await place(0);
+      return moved.sort((a, b) => Number(a.position) - Number(b.position));
+    }
   );
 
   // Which saved workouts each exercise is part of, oldest workout first

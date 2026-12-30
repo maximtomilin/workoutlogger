@@ -4,8 +4,11 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPicker from '@/components/ColorPicker';
 import ExercisePicker from '@/components/ExercisePicker';
+import FolderPicker from '@/components/FolderPicker';
 import IconButton from '@/components/IconButton';
 import KeyboardScrollView from '@/components/KeyboardScrollView';
+import ReorderableList, { useDragScroll } from '@/components/ReorderableList';
+import { moveItem } from '@/components/reorder';
 import { StyledButton } from '@/components/StyledButton';
 import ThemedSwitch from '@/components/ThemedSwitch';
 import { exportText } from '@/services/exportActions';
@@ -14,13 +17,20 @@ import {
   addExerciseToWorkout,
   getWorkoutExercises,
   removeExerciseFromWorkout,
+  reorderWorkoutExercises,
   updateWorkoutExercise,
   updateWorkoutExerciseRepRanges,
 } from '@/services/workoutExerciseService';
+import { getWorkoutFolders } from '@/services/workoutFolderService';
 import { deleteWorkout, getWorkout, updateWorkout } from '@/services/workoutService';
 import { parseRepRange } from '@/types/repRange';
 import { formatRestDuration, parseRestDuration } from '@/types/restTimer';
-import { DEFAULT_TARGET_SETS, type Exercise, type WorkoutExerciseWithExercise } from '@/types';
+import {
+  DEFAULT_TARGET_SETS,
+  type Exercise,
+  type WorkoutExerciseWithExercise,
+  type WorkoutFolder,
+} from '@/types';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 import { getWorkoutColor } from '@/theme/workoutColors';
@@ -46,12 +56,17 @@ export default function EditWorkoutScreen() {
   const [color, setColor] = useState('');
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailsMessage, setDetailsMessage] = useState(false);
+  const [folders, setFolders] = useState<WorkoutFolder[]>([]);
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [movingFolder, setMovingFolder] = useState(false);
   const [items, setItems] = useState<WorkoutExerciseWithExercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>({ sets: '', min: '', max: '' });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const { scroll, scrollProps } = useDragScroll();
   const [updatingRepRanges, setUpdatingRepRanges] = useState(false);
   const [restTimerEnabled, setRestTimerEnabled] = useState(false);
   const [restTimerInput, setRestTimerInput] = useState('01:00');
@@ -70,8 +85,8 @@ export default function EditWorkoutScreen() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getWorkout(id), getWorkoutExercises(id)])
-      .then(([workout, exercises]) => {
+    Promise.all([getWorkout(id), getWorkoutExercises(id), getWorkoutFolders()])
+      .then(([workout, exercises, allFolders]) => {
         if (!active) return;
         const details = {
           name: workout.name,
@@ -80,6 +95,8 @@ export default function EditWorkoutScreen() {
         setSaved(details);
         setName(details.name);
         setColor(details.color);
+        setFolders(allFolders);
+        setFolderId(allFolders.find((f) => f.id === workout.folder_id)?.id ?? null);
         setRestTimerEnabled(workout.rest_timer_enabled ?? false);
         setRestTimerInput(formatRestDuration(workout.rest_timer_seconds ?? 60));
         setItems(exercises);
@@ -113,6 +130,19 @@ export default function EditWorkoutScreen() {
       setError(e instanceof Error ? e.message : 'Could not save the name and color.');
     } finally {
       setSavingDetails(false);
+    }
+  }
+
+  async function moveToFolder(newFolderId: string | null) {
+    setMovingFolder(true);
+    setError(null);
+    try {
+      await updateWorkout(id, { folder_id: newFolderId });
+      setFolderId(newFolderId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not move the workout.');
+    } finally {
+      setMovingFolder(false);
     }
   }
 
@@ -222,6 +252,23 @@ export default function EditWorkoutScreen() {
     }
   }
 
+  // Shows the new order right away, and goes back to the old one if it can't be saved
+  async function moveExercise(from: number, to: number) {
+    const before = items.map((i) => i.id);
+    const after = moveItem(items, from, to);
+    setItems(after);
+    setSavingOrder(true);
+    setError(null);
+    try {
+      await reorderWorkoutExercises(id, after.map((i) => i.id));
+    } catch (e) {
+      setItems((prev) => [...prev].sort((a, b) => before.indexOf(a.id) - before.indexOf(b.id)));
+      setError(e instanceof Error ? e.message : 'Could not save the new order.');
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
   async function removeItem(itemId: string) {
     setError(null);
     try {
@@ -278,7 +325,7 @@ export default function EditWorkoutScreen() {
       {loading ? (
         <ActivityIndicator style={styles.spinner} color={theme.text} />
       ) : (
-        <KeyboardScrollView contentContainerStyle={styles.content}>
+        <KeyboardScrollView {...scrollProps} contentContainerStyle={styles.content}>
           <View style={styles.card}>
             <Text style={styles.label}>Name</Text>
             <TextInput
@@ -311,101 +358,123 @@ export default function EditWorkoutScreen() {
             {detailsMessage && <Text style={styles.success}>Name and color saved.</Text>}
           </View>
 
+          {folders.length > 0 && (
+            <View style={styles.card}>
+              <Text style={styles.label}>Folder</Text>
+              <FolderPicker
+                folders={folders}
+                value={folderId}
+                onChange={moveToFolder}
+                disabled={movingFolder}
+              />
+            </View>
+          )}
+
           <Text style={[styles.heading, styles.titleBlock]}>Exercises</Text>
           {items.length === 0 && <Text style={styles.empty}>No exercises in this workout.</Text>}
 
           {items.length > 0 && (
             <View style={[styles.card, styles.list]}>
-              {items.map((item, index) => {
-                const editing = editingId === item.id;
-                return (
-                  <View key={item.id} style={[styles.item, index > 0 && styles.divider]}>
-                    <View style={styles.itemRow}>
-                      <View style={styles.fill}>
-                        <Text style={styles.itemTitle}>{item.exercise.name}</Text>
-                        <Text style={styles.note}>{summary(item)}</Text>
+              <ReorderableList
+                items={items}
+                keyOf={(item) => item.id}
+                nameOf={(item) => item.exercise.name}
+                onMove={moveExercise}
+                scroll={scroll}
+                disabled={savingOrder || updatingRepRanges || savingEdit}
+                draggedStyle={styles.dragged}
+                renderItem={(item, index, handle) => {
+                  const editing = editingId === item.id;
+                  return (
+                    <View style={[styles.item, index > 0 && styles.divider]}>
+                      <View style={styles.itemRow}>
+                        <View style={styles.handle}>{handle}</View>
+                        <View style={styles.fill}>
+                          <Text style={styles.itemTitle}>{item.exercise.name}</Text>
+                          <Text style={styles.note}>{summary(item)}</Text>
+                        </View>
+                        {!editing && (
+                          <>
+                            <IconButton
+                              icon="edit"
+                              label={`Edit ${item.exercise.name}`}
+                              onPress={() => startEdit(item)}
+                              disabled={updatingRepRanges}
+                            />
+                            <IconButton
+                              icon="close"
+                              label={`Remove ${item.exercise.name}`}
+                              onPress={() => removeItem(item.id)}
+                              disabled={updatingRepRanges || savingOrder}
+                            />
+                          </>
+                        )}
                       </View>
-                      {!editing && (
+
+                      {editing && (
                         <>
-                          <IconButton
-                            icon="edit"
-                            label={`Edit ${item.exercise.name}`}
-                            onPress={() => startEdit(item)}
-                            disabled={updatingRepRanges}
-                          />
-                          <IconButton
-                            icon="close"
-                            label={`Remove ${item.exercise.name}`}
-                            onPress={() => removeItem(item.id)}
-                            disabled={updatingRepRanges}
-                          />
+                          <View style={styles.fields}>
+                            <TextInput
+                              style={styles.smallInput}
+                              keyboardType="number-pad"
+                              value={draft.sets}
+                              editable={!updatingRepRanges}
+                              onChangeText={(t) => setDraft((d) => ({ ...d, sets: t }))}
+                              accessibilityLabel="Sets"
+                            />
+                            <Text style={styles.note}>sets</Text>
+                            <TextInput
+                              {...placeholders}
+                              style={styles.smallInput}
+                              keyboardType="number-pad"
+                              placeholder="8"
+                              value={draft.min}
+                              editable={!updatingRepRanges}
+                              onChangeText={(t) => setDraft((d) => ({ ...d, min: t }))}
+                              accessibilityLabel="Lowest number of reps"
+                            />
+                            <Text style={styles.note}>to</Text>
+                            <TextInput
+                              {...placeholders}
+                              style={styles.smallInput}
+                              keyboardType="number-pad"
+                              placeholder="12"
+                              value={draft.max}
+                              editable={!updatingRepRanges}
+                              onChangeText={(t) => setDraft((d) => ({ ...d, max: t }))}
+                              accessibilityLabel="Highest number of reps"
+                            />
+                            <Text style={styles.note}>reps</Text>
+                          </View>
+                          <View style={styles.row}>
+                            <StyledButton
+                              label="Cancel"
+                              variant="secondary"
+                              style={styles.fill}
+                              onPress={() => setEditingId(null)}
+                              disabled={savingEdit || updatingRepRanges}
+                            />
+                            <StyledButton
+                              label="Save"
+                              style={styles.fill}
+                              onPress={() => saveEdit(item)}
+                              isLoading={savingEdit}
+                              disabled={updatingRepRanges}
+                            />
+                          </View>
                         </>
                       )}
                     </View>
-
-                    {editing && (
-                      <>
-                        <View style={styles.fields}>
-                          <TextInput
-                            style={styles.smallInput}
-                            keyboardType="number-pad"
-                            value={draft.sets}
-                            editable={!updatingRepRanges}
-                            onChangeText={(t) => setDraft((d) => ({ ...d, sets: t }))}
-                            accessibilityLabel="Sets"
-                          />
-                          <Text style={styles.note}>sets</Text>
-                          <TextInput
-                            {...placeholders}
-                            style={styles.smallInput}
-                            keyboardType="number-pad"
-                            placeholder="8"
-                            value={draft.min}
-                            editable={!updatingRepRanges}
-                            onChangeText={(t) => setDraft((d) => ({ ...d, min: t }))}
-                            accessibilityLabel="Lowest number of reps"
-                          />
-                          <Text style={styles.note}>to</Text>
-                          <TextInput
-                            {...placeholders}
-                            style={styles.smallInput}
-                            keyboardType="number-pad"
-                            placeholder="12"
-                            value={draft.max}
-                            editable={!updatingRepRanges}
-                            onChangeText={(t) => setDraft((d) => ({ ...d, max: t }))}
-                            accessibilityLabel="Highest number of reps"
-                          />
-                          <Text style={styles.note}>reps</Text>
-                        </View>
-                        <View style={styles.row}>
-                          <StyledButton
-                            label="Cancel"
-                            variant="secondary"
-                            style={styles.fill}
-                            onPress={() => setEditingId(null)}
-                            disabled={savingEdit || updatingRepRanges}
-                          />
-                          <StyledButton
-                            label="Save"
-                            style={styles.fill}
-                            onPress={() => saveEdit(item)}
-                            isLoading={savingEdit}
-                            disabled={updatingRepRanges}
-                          />
-                        </View>
-                      </>
-                    )}
-                  </View>
-                );
-              })}
+                  );
+                }}
+              />
             </View>
           )}
           <StyledButton
             label="Add exercise"
             variant="secondary"
             onPress={() => setPickerOpen(true)}
-            disabled={updatingRepRanges}
+            disabled={updatingRepRanges || savingOrder}
           />
 
           <View style={[styles.card, styles.row]}>
@@ -518,6 +587,8 @@ const makeStyles = (theme: AppTheme) => {
     errorBar: { ...shared.error, textAlign: 'center' as const, padding: 12, paddingBottom: 0 },
     list: { paddingVertical: 4, paddingRight: 8, gap: 0 },
     item: { paddingVertical: 10, gap: 12 },
+    dragged: { borderRadius: 14, backgroundColor: theme.card },
+    handle: { marginLeft: -12 },
     itemRow: { flexDirection: 'row' as const, alignItems: 'center' as const },
     fields: {
       flexDirection: 'row' as const,
