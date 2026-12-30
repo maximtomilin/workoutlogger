@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import IconButton from '@/components/IconButton';
+import { textOn } from '@/theme/colorMath';
 import { font, useAppStyles } from '@/theme/useAppTheme';
 
 type Props = {
@@ -26,16 +27,18 @@ export default function ColorHeader({
   progressLabel,
 }: Props) {
   const styles = useAppStyles(makeStyles);
+  const text = textOn(color);
+  const light = text !== '#FFFFFF';
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={light ? 'dark' : 'light'} />
       <SafeAreaView style={[styles.header, { backgroundColor: color }]} edges={['top']}>
         <View style={styles.content}>
           <View style={styles.row}>
-            <IconButton icon="back" label="Back" color="#FFFFFF" size={24} onPress={onBack} />
+            <IconButton icon="back" label="Back" color={text} size={24} onPress={onBack} />
             <Text
-              style={[styles.title, longTitle && styles.longTitle]}
+              style={[styles.title, { color: text }, longTitle && styles.longTitle]}
               numberOfLines={longTitle ? undefined : 1}
             >
               {title}
@@ -50,8 +53,8 @@ export default function ColorHeader({
               accessibilityLabel={progressLabel}
             >
               {segments.map(({ key, size, filled }) => (
-                <View key={key} style={[styles.segment, { flex: size }]}>
-                  <View style={[styles.segmentDone, { width: `${filled * 100}%` }]} />
+                <View key={key} style={[styles.segment, light && styles.segmentOnLight, { flex: size }]}>
+                  <View style={[styles.segmentDone, { backgroundColor: text }, { width: `${filled * 100}%` }]} />
                 </View>
               ))}
             </View>
@@ -79,7 +82,6 @@ const makeStyles = () => ({
     fontFamily: font.semibold,
     fontSize: 22,
     lineHeight: 30,
-    color: '#FFFFFF',
   },
   longTitle: { fontSize: 19, lineHeight: 26 },
   segments: { flexDirection: 'row' as const, gap: 5, paddingTop: 12, paddingHorizontal: 4 },
@@ -89,5 +91,6 @@ const makeStyles = () => ({
     overflow: 'hidden' as const,
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
   },
-  segmentDone: { height: 8, borderRadius: 4, backgroundColor: '#FFFFFF' },
+  segmentOnLight: { backgroundColor: 'rgba(23, 24, 26, 0.2)' },
+  segmentDone: { height: 8, borderRadius: 4 },
 });

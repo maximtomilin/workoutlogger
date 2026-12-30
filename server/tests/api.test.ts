@@ -89,6 +89,7 @@ describe('workouts', () => {
     expect(await me.ok('GET', '/workout-exercises')).toEqual([
       { exercise_id: bench.id, workout_id: workout.id, color: 'blue' },
     ]);
+    expect((await me.ok('PATCH', `/workouts/${workout.id}`, { color: '#ffe100' })).color).toBe('#ffe100');
     expect((await me.ok('PATCH', `/workouts/${workout.id}`, { name: 'Pull', color: null })).name).toBe('Pull');
   });
 

@@ -12,6 +12,7 @@ import type { Exercise } from '@/types';
 import { useSyncStatus } from '@/offline/syncStatus';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { textOn } from '@/theme/colorMath';
 import { getWorkoutColor } from '@/theme/workoutColors';
 
 export default function ExercisesScreen() {
@@ -104,6 +105,7 @@ export default function ExercisesScreen() {
           }
           renderItem={({ item, index }) => {
             const workout = exerciseWorkouts.find((w) => w.exercise_id === item.id);
+            const fill = workout && getWorkoutColor(workout.color, workout.workout_id).fill;
             return (
               <View
                 style={[
@@ -121,12 +123,10 @@ export default function ExercisesScreen() {
                     <View
                       style={[
                         styles.tile,
-                        workout && {
-                          backgroundColor: getWorkoutColor(workout.color, workout.workout_id).fill,
-                        },
+                        fill !== undefined && { backgroundColor: fill },
                       ]}
                     >
-                      <Text style={[styles.tileText, workout && { color: '#FFFFFF' }]}>
+                      <Text style={[styles.tileText, fill !== undefined && { color: textOn(fill) }]}>
                         {item.name.charAt(0).toUpperCase()}
                       </Text>
                     </View>

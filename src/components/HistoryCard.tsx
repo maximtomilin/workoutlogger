@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import LineIcon from '@/components/LineIcon';
+import { textOn } from '@/theme/colorMath';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
 
@@ -42,8 +43,10 @@ export default function HistoryCard({
         aria-expanded={expanded}
       >
         <View style={[styles.date, { backgroundColor: color }]}>
-          <Text style={styles.day}>{date.getDate()}</Text>
-          <Text style={styles.month}>{date.toLocaleDateString(undefined, { month: 'short' })}</Text>
+          <Text style={[styles.day, { color: textOn(color) }]}>{date.getDate()}</Text>
+          <Text style={[styles.month, { color: textOn(color) }]}>
+            {date.toLocaleDateString(undefined, { month: 'short' })}
+          </Text>
         </View>
         <View style={styles.fill}>
           <Text style={styles.itemTitle}>{name}</Text>
@@ -73,8 +76,8 @@ const makeStyles = (theme: AppTheme) => ({
     paddingVertical: 16,
   },
   date: { width: 52, height: 56, paddingTop: 6, borderRadius: 16, alignItems: 'center' as const },
-  day: { fontFamily: font.semibold, fontSize: 22, lineHeight: 27, color: '#FFFFFF' },
-  month: { fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: '#FFFFFF' },
+  day: { fontFamily: font.semibold, fontSize: 22, lineHeight: 27 },
+  month: { fontFamily: font.regular, fontSize: 12, lineHeight: 16 },
   flipped: { transform: [{ rotate: '180deg' }] },
   details: { gap: 14, paddingLeft: 6, paddingBottom: 20 },
 });

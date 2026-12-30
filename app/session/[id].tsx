@@ -33,6 +33,7 @@ import {
 } from '@/types';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { font, useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
+import { textOn } from '@/theme/colorMath';
 import { getWorkoutColor, type WorkoutColor } from '@/theme/workoutColors';
 
 type SavedValues = { reps: string; weight: string };
@@ -411,7 +412,7 @@ export default function SessionScreen() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         right={
           totalSets > 0 && (
-            <Text style={styles.headerCount}>
+            <Text style={[styles.headerCount, { color: textOn(accent) }]}>
               {doneSets} of {totalSets} sets
             </Text>
           )
@@ -473,7 +474,7 @@ export default function SessionScreen() {
                           { backgroundColor: restRemaining > 0 ? accent : theme.field },
                         ]}
                       >
-                        <Text style={[styles.restText, restRemaining === 0 && { color: theme.text }]}>
+                        <Text style={[styles.restText, { color: restRemaining > 0 ? textOn(accent) : theme.text }]}>
                           {restRemaining > 0 ? `Rest ${formatRestDuration(restRemaining)}` : 'Rest done'}
                         </Text>
                       </View>
@@ -609,7 +610,7 @@ const makeStyles = (theme: AppTheme) => {
     ...shared,
     page: { flex: 1, backgroundColor: theme.background },
     card: { ...shared.card, padding: 18, gap: 10 },
-    headerCount: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: '#FFFFFF' },
+    headerCount: { fontFamily: font.regular, fontSize: 13, lineHeight: 20 },
     errorBar: { ...shared.error, textAlign: 'center' as const, padding: 12, paddingBottom: 0 },
     progress: { padding: 12, borderRadius: 14, overflow: 'hidden' as const, backgroundColor: theme.field },
     rest: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 12 },
@@ -617,7 +618,6 @@ const makeStyles = (theme: AppTheme) => {
       fontFamily: font.semibold,
       fontSize: 13,
       lineHeight: 20,
-      color: '#FFFFFF',
       fontVariant: ['tabular-nums' as const],
     },
     swap: { minHeight: 40, paddingHorizontal: 16 },

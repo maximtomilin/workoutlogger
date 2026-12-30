@@ -15,7 +15,7 @@ import { parseRestDuration } from '@/types/restTimer';
 import { DEFAULT_TARGET_SETS, type Exercise } from '@/types';
 import { sharedStyles } from '@/theme/sharedStyles';
 import { useAppStyles, useAppTheme, type AppTheme } from '@/theme/useAppTheme';
-import { suggestWorkoutColor, type WorkoutColorName } from '@/theme/workoutColors';
+import { suggestWorkoutColor } from '@/theme/workoutColors';
 
 type SelectedExercise = {
   exercise: Exercise;
@@ -29,8 +29,8 @@ export default function NewWorkoutScreen() {
   const styles = useAppStyles(makeStyles);
   const router = useRouter();
   const [name, setName] = useState('');
-  const [pickedColor, setPickedColor] = useState<WorkoutColorName | null>(null);
-  const [suggestedColor, setSuggestedColor] = useState(suggestWorkoutColor([]));
+  const [pickedColor, setPickedColor] = useState<string | null>(null);
+  const [suggestedColor, setSuggestedColor] = useState<string>(suggestWorkoutColor([]));
   const color = pickedColor ?? suggestedColor;
   const [selected, setSelected] = useState<SelectedExercise[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);

@@ -398,7 +398,15 @@ describe('workout colors', () => {
     for (const { name } of WORKOUT_COLORS) {
       await asUser(pg, 'update workouts set color = $1 where id = $2', [name, plan]);
     }
-    await expect(asUser(pg, `update workouts set color = 'beige'`)).rejects.toThrow();
+    for (const wrong of ['beige', '#FFE100', '#ffe1', '#ffe100\n', 'x#ffe100']) {
+      await expect(asUser(pg, 'update workouts set color = $1', [wrong])).rejects.toThrow();
+    }
+  });
+
+  it('can be any color, also on the phone', async () => {
+    await asUser(pg, `update workouts set color = '#ffe100' where id = $1`, [plan]);
+    await pullSnapshot(store, remote);
+    expect((await store.getWorkout(plan)).color).toBe('#ffe100');
   });
 
   it('are different for the first workouts and stay the same without a pick', () => {
